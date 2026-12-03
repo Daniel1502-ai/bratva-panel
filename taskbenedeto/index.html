@@ -1,0 +1,2095 @@
+<!DOCTYPE html>
+<html lang="ro" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SLAX RP — Terminal Tactic de Hacking</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            void: '#04070d',
+            obsidian: '#08101e',
+            panel: '#0c1629',
+            cyanpulse: '#00e5ff',
+            electric: '#00a8ff',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #04070d;
+      color: #e6f6ff;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(0, 229, 255, 0.14), transparent 55%),
+        radial-gradient(circle at 85% 20%, rgba(0, 168, 255, 0.10), transparent 45%),
+        linear-gradient(to right, rgba(0, 229, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 229, 255, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+    }
+
+    .scanlines {
+      background: linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0),
+        rgba(255, 255, 255, 0) 50%,
+        rgba(0, 229, 255, 0.025) 50%,
+        rgba(0, 229, 255, 0.025)
+      );
+      background-size: 100% 4px;
+    }
+
+    .glow-cyan {
+      box-shadow: 0 0 22px rgba(0, 229, 255, 0.22), inset 0 0 12px rgba(0, 229, 255, 0.08);
+    }
+
+    .glow-cyan-strong {
+      box-shadow: 0 0 34px rgba(0, 229, 255, 0.42), 0 0 12px rgba(0, 168, 255, 0.35);
+    }
+
+    .text-glow {
+      text-shadow: 0 0 16px rgba(0, 229, 255, 0.55);
+    }
+
+    .pixelated-canvas {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Slidere custom pentru modulul de frecvențe */
+    input[type="range"].freq-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: #050a14;
+      border: 1px solid rgba(0, 229, 255, 0.4);
+      outline: none;
+    }
+
+    input[type="range"].freq-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: #00e5ff;
+      border: 2px solid #04070d;
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.85);
+      cursor: pointer;
+    }
+
+    input[type="range"].freq-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: #00e5ff;
+      border: 2px solid #04070d;
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.85);
+      cursor: pointer;
+    }
+
+    @keyframes jumpscareShake {
+      0% { transform: translate(0, 0) scale(1.02); filter: hue-rotate(0deg) contrast(1.4); }
+      15% { transform: translate(-14px, 9px) scale(1.08); filter: hue-rotate(155deg) contrast(1.85); }
+      30% { transform: translate(16px, -11px) scale(1.04); filter: invert(0.88) contrast(1.65); }
+      45% { transform: translate(-10px, -14px) scale(1.1); filter: hue-rotate(220deg) contrast(1.9); }
+      60% { transform: translate(12px, 12px) scale(1.05); filter: invert(0.18) contrast(1.7); }
+      75% { transform: translate(-16px, 6px) scale(1.09); filter: hue-rotate(190deg) contrast(1.85); }
+      90% { transform: translate(8px, -8px) scale(1.03); filter: contrast(1.55); }
+      100% { transform: translate(0, 0) scale(1.06); filter: contrast(1.45); }
+    }
+
+    .jumpscare-active {
+      animation: jumpscareShake 0.13s infinite linear;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col relative selection:bg-cyan-400 selection:text-slate-950">
+  <div class="pointer-events-none fixed inset-0 scanlines z-0"></div>
+
+  <!-- HEADER PRINCIPAL -->
+  <header class="relative z-10 w-full border-b border-cyan-500/25 bg-obsidian/90 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <!-- Logo HD SLAX RP -->
+      <div class="flex items-center gap-3.5">
+        <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#04070d] border border-cyan-400/60 glow-cyan flex items-center justify-center shrink-0 overflow-hidden">
+          <svg viewBox="0 0 140 140" class="w-13 h-13 sm:w-15 sm:h-15" aria-label="Logo SLAX RP HD">
+            <defs>
+              <linearGradient id="slaxLightningCyan" x1="15%" y1="10%" x2="85%" y2="90%">
+                <stop offset="0%" stop-color="#b8fdff" />
+                <stop offset="42%" stop-color="#00e5ff" />
+                <stop offset="100%" stop-color="#0084ff" />
+              </linearGradient>
+              <linearGradient id="slaxDiscSilver" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="68%" stop-color="#e5f4ff" />
+                <stop offset="100%" stop-color="#9dc7e8" />
+              </linearGradient>
+              <linearGradient id="slaxRibbonRed" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ff3b5c" />
+                <stop offset="55%" stop-color="#d90429" />
+                <stop offset="100%" stop-color="#7a0016" />
+              </linearGradient>
+              <radialGradient id="slaxOrnamentRed" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#ff859b" />
+                <stop offset="45%" stop-color="#e60026" />
+                <stop offset="100%" stop-color="#6e0012" />
+              </radialGradient>
+              <filter id="cyanLogoGlow" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="3.2" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <circle cx="70" cy="70" r="64" fill="#04070d" stroke="#00e5ff" stroke-width="1.6" opacity="0.5" />
+
+            <!-- Discul alb/argintiu divizat diagonal -->
+            <path d="M 81 26 A 46 46 0 0 0 33 88 L 43 76 C 39 62, 47 47, 63 38 Z" fill="url(#slaxDiscSilver)" stroke="#081426" stroke-width="2" />
+            <path d="M 103 42 L 87 58 C 96 71, 90 91, 61 113 A 46 46 0 0 0 103 42 Z" fill="url(#slaxDiscSilver)" stroke="#081426" stroke-width="2" />
+
+            <!-- Contur închis în jurul fulgerului S -->
+            <path d="M 108 16 C 83 34, 52 46, 55 59 C 58 70, 95 59, 98 76 C 101 94, 67 110, 32 124 C 57 104, 84 90, 81 77 C 78 65, 41 75, 38 58 C 35 40, 72 28, 108 16 Z" fill="#050b14" stroke="#00e5ff" stroke-width="1.8" opacity="0.95" />
+
+            <!-- Fulgerul S cyan-albastru -->
+            <path d="M 104 19 C 81 36, 53 47, 56 59 C 59 69, 93 59, 96 75 C 99 91, 67 107, 36 120 C 59 102, 84 88, 81 76 C 78 65, 43 75, 40 58 C 37 42, 71 30, 104 19 Z" fill="url(#slaxLightningCyan)" filter="url(#cyanLogoGlow)" />
+            <path d="M 92 28 C 74 41, 58 49, 60 57 C 62 64, 88 58, 90 72 C 92 85, 68 98, 48 109" fill="none" stroke="#e6feff" stroke-width="1.9" stroke-linecap="round" opacity="0.82" />
+
+            <!-- Ghirlandă verde cu glob roșu -->
+            <g>
+              <path d="M 48 25 C 34 32, 26 48, 30 67" fill="none" stroke="#0d5c2f" stroke-width="6.5" stroke-linecap="round" />
+              <path d="M 46 27 C 34 34, 28 49, 31 65" fill="none" stroke="#1ea858" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="4 3" />
+              <rect x="31" y="45" width="4" height="4" rx="1" fill="#facc15" />
+              <circle cx="33" cy="56" r="7.5" fill="url(#slaxOrnamentRed)" stroke="#45030e" stroke-width="1.2" />
+              <circle cx="30.5" cy="53.5" r="2" fill="#ffd6de" opacity="0.85" />
+            </g>
+
+            <!-- Fundă roșie -->
+            <g transform="translate(15, 76)">
+              <path d="M 16 14 L 8 34 L 15 30 L 20 34 L 22 15 Z" fill="url(#slaxRibbonRed)" stroke="#4a020e" stroke-width="1" />
+              <path d="M 24 14 L 26 34 L 31 30 L 38 34 L 30 14 Z" fill="url(#slaxRibbonRed)" stroke="#4a020e" stroke-width="1" />
+              <path d="M 21 12 C 11 4, 3 10, 7 18 C 10 23, 18 19, 21 15 Z" fill="url(#slaxRibbonRed)" stroke="#4a020e" stroke-width="1.1" />
+              <path d="M 25 12 C 35 4, 43 10, 39 18 C 36 23, 28 19, 25 15 Z" fill="url(#slaxRibbonRed)" stroke="#4a020e" stroke-width="1.1" />
+              <rect x="19.5" y="10" width="7" height="7" rx="2.2" fill="#ff2a4b" stroke="#4a020e" stroke-width="1" />
+            </g>
+
+            <!-- Fulgi de nea cyan -->
+            <g stroke="#00c8e8" stroke-linecap="round">
+              <g transform="translate(99, 95)" stroke-width="2">
+                <line x1="-8" y1="0" x2="8" y2="0" />
+                <line x1="0" y1="-8" x2="0" y2="8" />
+                <line x1="-5.6" y1="-5.6" x2="5.6" y2="5.6" />
+                <line x1="-5.6" y1="5.6" x2="5.6" y2="-5.6" />
+                <circle cx="0" cy="0" r="2" fill="#8cf7ff" stroke="none" />
+              </g>
+              <g transform="translate(111, 76)" stroke-width="1.6">
+                <line x1="-4.5" y1="0" x2="4.5" y2="0" />
+                <line x1="0" y1="-4.5" x2="0" y2="4.5" />
+                <line x1="-3.2" y1="-3.2" x2="3.2" y2="3.2" />
+                <line x1="-3.2" y1="3.2" x2="3.2" y2="-3.2" />
+              </g>
+              <g transform="translate(83, 108)" stroke-width="1.5">
+                <line x1="-3" y1="0" x2="3" y2="0" />
+                <line x1="0" y1="-3" x2="0" y2="3" />
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xl sm:text-2xl font-black tracking-wider text-white text-glow">SLAX RP</span>
+            <span class="px-2 py-0.5 text-[11px] font-mono font-bold uppercase rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-400/40">
+              TACTICAL TERMINAL
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-cyan-200/70 font-mono">
+            TARGET: DP CARGO VESSEL // ENCRYPTION: 3-LAYER
+          </p>
+        </div>
+      </div>
+
+      <!-- Cronometru Global 15:00 + Controale -->
+      <div class="flex items-center gap-2.5 sm:gap-3 ml-auto">
+        <div class="px-3.5 py-2 rounded-xl bg-panel border border-cyan-400/35 flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+          <div>
+            <div class="text-[10px] font-mono uppercase tracking-widest text-cyan-300/75">Sesiune RP</div>
+            <div id="global-timer" class="text-base sm:text-lg font-mono font-bold text-cyan-300 tabular-nums">15:00</div>
+          </div>
+        </div>
+
+        <button
+          id="btn-sound"
+          type="button"
+          onclick="toggleMute()"
+          class="p-3 rounded-xl bg-panel hover:bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 transition cursor-pointer"
+          title="Activează / Dezactivează sunetele sintetizate"
+          aria-label="Sunet"
+        >
+          <span id="sound-icon" class="text-lg leading-none">🔊</span>
+        </button>
+
+        <button
+          id="btn-reset-top"
+          type="button"
+          onclick="resetMission()"
+          class="px-3.5 py-2.5 rounded-xl bg-panel hover:bg-cyan-500/15 border border-cyan-400/30 text-xs sm:text-sm font-mono font-semibold text-cyan-200 transition cursor-pointer"
+        >
+          ↻ Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- Bară de progres etape -->
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 pb-3">
+      <div class="grid grid-cols-5 gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-mono">
+        <div id="step-badge-start" class="py-1.5 px-2 rounded-lg text-center border bg-cyan-500/20 border-cyan-400 text-cyan-200 font-bold truncate">
+          0. START
+        </div>
+        <div id="step-badge-hack1" class="py-1.5 px-2 rounded-lg text-center border bg-panel/70 border-cyan-500/20 text-cyan-200/50 truncate">
+          1. ⌨️ Rapid (42)
+        </div>
+        <div id="step-badge-hack2" class="py-1.5 px-2 rounded-lg text-center border bg-panel/70 border-cyan-500/20 text-cyan-200/50 truncate">
+          2. 🐍 Snake (28)
+        </div>
+        <div id="step-badge-hack3" class="py-1.5 px-2 rounded-lg text-center border bg-panel/70 border-cyan-500/20 text-cyan-200/50 truncate">
+          3. 📡 Frecvențe
+        </div>
+        <div id="step-badge-granted" class="py-1.5 px-2 rounded-lg text-center border bg-panel/70 border-cyan-500/20 text-cyan-200/50 truncate">
+          4. ACCESS GRANTED
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ZONA PRINCIPALĂ -->
+  <main class="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col justify-center">
+    <!-- Banner notificări interne (fără alert()) -->
+    <div id="toast-banner" class="hidden mb-4 px-4 py-3 rounded-xl bg-cyan-500/15 border border-cyan-400/50 text-cyan-100 text-sm font-mono flex items-center justify-between gap-3">
+      <span id="toast-text">Notificare sistem</span>
+      <button type="button" onclick="hideToast()" class="text-cyan-300 hover:text-white font-bold px-2 cursor-pointer">✕</button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ECRAN 0: START                                                        -->
+    <!-- ===================================================================== -->
+    <section id="screen-start" class="rounded-3xl bg-obsidian/95 border border-cyan-400/35 glow-cyan p-6 sm:p-10 text-center">
+      <div class="max-w-2xl mx-auto flex flex-col items-center">
+        <!-- Emblemă mare HD -->
+        <div class="w-32 h-32 sm:w-36 sm:h-36 rounded-3xl bg-[#04070d] border-2 border-cyan-400/65 glow-cyan-strong flex items-center justify-center mb-6">
+          <svg viewBox="0 0 140 140" class="w-28 h-28 sm:w-32 sm:h-32" aria-label="Emblemă SLAX RP">
+            <circle cx="70" cy="70" r="64" fill="#04070d" stroke="#00e5ff" stroke-width="1.6" opacity="0.55" />
+            <circle cx="70" cy="70" r="58" fill="none" stroke="#00a8ff" stroke-width="1" stroke-dasharray="5 5" opacity="0.55" />
+            <path d="M 81 26 A 46 46 0 0 0 33 88 L 43 76 C 39 62, 47 47, 63 38 Z" fill="url(#slaxDiscSilver)" stroke="#081426" stroke-width="2" />
+            <path d="M 103 42 L 87 58 C 96 71, 90 91, 61 113 A 46 46 0 0 0 103 42 Z" fill="url(#slaxDiscSilver)" stroke="#081426" stroke-width="2" />
+            <path d="M 108 16 C 83 34, 52 46, 55 59 C 58 70, 95 59, 98 76 C 101 94, 67 110, 32 124 C 57 104, 84 90, 81 77 C 78 65, 41 75, 38 58 C 35 40, 72 28, 108 16 Z" fill="#050b14" stroke="#00e5ff" stroke-width="1.8" />
+            <path d="M 104 19 C 81 36, 53 47, 56 59 C 59 69, 93 59, 96 75 C 99 91, 67 107, 36 120 C 59 102, 84 88, 81 76 C 78 65, 43 75, 40 58 C 37 42, 71 30, 104 19 Z" fill="url(#slaxLightningCyan)" filter="url(#cyanLogoGlow)" />
+            <path d="M 92 28 C 74 41, 58 49, 60 57 C 62 64, 88 58, 90 72 C 92 85, 68 98, 48 109" fill="none" stroke="#e6feff" stroke-width="1.9" stroke-linecap="round" opacity="0.82" />
+            <g>
+              <path d="M 48 25 C 34 32, 26 48, 30 67" fill="none" stroke="#0d5c2f" stroke-width="6.5" stroke-linecap="round" />
+              <path d="M 46 27 C 34 34, 28 49, 31 65" fill="none" stroke="#1ea858" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="4 3" />
+              <rect x="31" y="45" width="4" height="4" rx="1" fill="#facc15" />
+              <circle cx="33" cy="56" r="7.5" fill="url(#slaxOrnamentRed)" stroke="#45030e" stroke-width="1.2" />
+              <circle cx="30.5" cy="53.5" r="2" fill="#ffd6de" opacity="0.85" />
+            </g>
+            <g transform="translate(15, 76)">
+              <path d="M 16 14 L 8 34 L 15 30 L 20 34 L 22 15 Z" fill="url(#slaxRibbonRed)" stroke="#4a020e" stroke-width="1" />
+              <path d="M 24 14 L 26 34 L 31 30 L 38 34 L 30 14 Z" fill="url(#slaxRibbonRed)" stroke="#4a020e" stroke-width="1" />
+              <path d="M 21 12 C 11 4, 3 10, 7 18 C 10 23, 18 19, 21 15 Z" fill="url(#slaxRibbonRed)" stroke="#4a020e" stroke-width="1.1" />
+              <path d="M 25 12 C 35 4, 43 10, 39 18 C 36 23, 28 19, 25 15 Z" fill="url(#slaxRibbonRed)" stroke="#4a020e" stroke-width="1.1" />
+              <rect x="19.5" y="10" width="7" height="7" rx="2.2" fill="#ff2a4b" stroke="#4a020e" stroke-width="1" />
+            </g>
+            <g stroke="#00c8e8" stroke-linecap="round">
+              <g transform="translate(99, 95)" stroke-width="2">
+                <line x1="-8" y1="0" x2="8" y2="0" />
+                <line x1="0" y1="-8" x2="0" y2="8" />
+                <line x1="-5.6" y1="-5.6" x2="5.6" y2="5.6" />
+                <line x1="-5.6" y1="5.6" x2="5.6" y2="-5.6" />
+                <circle cx="0" cy="0" r="2" fill="#8cf7ff" stroke="none" />
+              </g>
+              <g transform="translate(111, 76)" stroke-width="1.6">
+                <line x1="-4.5" y1="0" x2="4.5" y2="0" />
+                <line x1="0" y1="-4.5" x2="0" y2="4.5" />
+                <line x1="-3.2" y1="-3.2" x2="3.2" y2="3.2" />
+                <line x1="-3.2" y1="3.2" x2="3.2" y2="-3.2" />
+              </g>
+              <g transform="translate(83, 108)" stroke-width="1.5">
+                <line x1="-3" y1="0" x2="3" y2="0" />
+                <line x1="0" y1="-3" x2="0" y2="3" />
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <span class="px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 font-mono text-xs uppercase tracking-widest mb-3">
+          TARGET: DP CARGO VESSEL // ENCRYPTION: 3-LAYER // 15:00
+        </span>
+
+        <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white mb-3">
+          TERMINAL <span class="text-cyan-400 text-glow">SLAX RP</span>
+        </h1>
+
+        <p class="text-sm sm:text-base text-cyan-100/75 leading-relaxed mb-8">
+          Secvență automată în trei etape: <strong class="text-cyan-300">42 de chei Rapid Type</strong>,
+          <strong class="text-cyan-300">28 pachete Snake</strong> și <strong class="text-cyan-300">calibrare pe 4 canale de frecvență</strong>
+          pentru deblocarea coordonatelor cargoului <strong class="text-white">DP</strong>.
+        </p>
+
+        <button
+          id="btn-start-hack"
+          type="button"
+          onclick="startHackingSequence()"
+          class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-cyan-400 via-cyan-300 to-blue-500 text-slate-950 font-black text-base sm:text-lg tracking-wide glow-cyan-strong hover:brightness-110 active:scale-[0.99] transition cursor-pointer flex items-center justify-center gap-3"
+        >
+          <span>▶ INIȚIAZĂ HACKING-UL</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- HACK 1: ⌨️ RAPID TYPE (42 CHEI)                                       -->
+    <!-- ===================================================================== -->
+    <section id="screen-hack1" class="hidden rounded-3xl bg-obsidian/95 border border-cyan-400/40 glow-cyan p-5 sm:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-500/20 pb-4 mb-5">
+        <div>
+          <span class="text-xs font-mono uppercase tracking-widest text-cyan-400">Modul 01 / 03 • Decriptare Secvențială</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">⌨️ Rapid Type — 42 Chei</h2>
+        </div>
+        <div class="px-4 py-2 rounded-2xl bg-panel border border-cyan-400/40 font-mono text-right">
+          <div class="text-[11px] text-cyan-300/70 uppercase">Progres Chei</div>
+          <div class="text-xl font-bold text-cyan-300"><span id="rapid-count">0</span> / 42</div>
+        </div>
+      </div>
+
+      <!-- Bară progres 42 chei + bară timer per cheie -->
+      <div class="space-y-2 mb-6">
+        <div class="w-full h-3 rounded-full bg-black border border-cyan-500/30 overflow-hidden">
+          <div id="rapid-progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-cyan-300 transition-all duration-100" style="width: 0%;"></div>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-black/80 overflow-hidden">
+          <div id="rapid-fuse-bar" class="h-full bg-amber-400 transition-all duration-75" style="width: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- Afișaj cheie activă + coadă -->
+      <div class="rounded-2xl bg-black/85 border border-cyan-400/35 p-6 text-center mb-5">
+        <div class="text-xs font-mono uppercase tracking-widest text-cyan-300/75 mb-2">Apasă tasta indicată</div>
+        <div class="inline-flex items-center justify-center w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-cyan-400 text-slate-950 font-mono font-black text-4xl sm:text-5xl glow-cyan-strong mb-4 select-none">
+          <span id="rapid-next-key">W</span>
+        </div>
+        <div id="rapid-feedback" class="text-xs sm:text-sm font-mono text-cyan-200/80 mb-5">
+          Folosește tastatura fizică sau tastele tactile de mai jos
+        </div>
+
+        <!-- Fereastră glisantă cu următoarele chei -->
+        <div id="rapid-chars-box" class="flex flex-wrap items-center justify-center gap-2 font-mono"></div>
+      </div>
+
+      <!-- Tastatură virtuală rapidă pentru mobil / click direct -->
+      <div class="grid grid-cols-6 sm:grid-cols-12 gap-2 font-mono">
+        <button type="button" onclick="handleRapidInputKey('Q')" class="py-3 rounded-xl bg-panel hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 font-bold cursor-pointer">Q</button>
+        <button type="button" onclick="handleRapidInputKey('W')" class="py-3 rounded-xl bg-panel hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 font-bold cursor-pointer">W</button>
+        <button type="button" onclick="handleRapidInputKey('E')" class="py-3 rounded-xl bg-panel hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 font-bold cursor-pointer">E</button>
+        <button type="button" onclick="handleRapidInputKey('R')" class="py-3 rounded-xl bg-panel hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 font-bold cursor-pointer">R</button>
+        <button type="button" onclick="handleRapidInputKey('A')" class="py-3 rounded-xl bg-panel hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 font-bold cursor-pointer">A</button>
+        <button type="button" onclick="handleRapidInputKey('S')" class="py-3 rounded-xl bg-panel hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 font-bold cursor-pointer">S</button>
+        <button type="button" onclick="handleRapidInputKey('D')" class="py-3 rounded-xl bg-panel hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 font-bold cursor-pointer">D</button>
+        <button type="button" onclick="handleRapidInputKey('F')" class="py-3 rounded-xl bg-panel hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 font-bold cursor-pointer">F</button>
+        <button type="button" onclick="handleRapidInputKey('Z')" class="py-3 rounded-xl bg-panel hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 font-bold cursor-pointer">Z</button>
+        <button type="button" onclick="handleRapidInputKey('X')" class="py-3 rounded-xl bg-panel hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 font-bold cursor-pointer">X</button>
+        <button type="button" onclick="handleRapidInputKey('C')" class="py-3 rounded-xl bg-panel hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 font-bold cursor-pointer">C</button>
+        <button type="button" onclick="handleRapidInputKey('V')" class="py-3 rounded-xl bg-panel hover:bg-cyan-500/20 border border-cyan-400/30 text-cyan-100 font-bold cursor-pointer">V</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- HACK 2: 🐍 SNAKE DATA HARVEST (28 PACHETE DE DATE)                    -->
+    <!-- ===================================================================== -->
+    <section id="screen-hack2" class="hidden rounded-3xl bg-obsidian/95 border border-cyan-400/40 glow-cyan p-5 sm:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-500/20 pb-4 mb-5">
+        <div>
+          <span class="text-xs font-mono uppercase tracking-widest text-cyan-400">Modul 02 / 03 • Extragere Pachete Criptate</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">🐍 Snake — 28 Pachete de Date</h2>
+        </div>
+        <div class="px-4 py-2 rounded-2xl bg-panel border border-cyan-400/40 font-mono text-right">
+          <div class="text-[11px] text-cyan-300/70 uppercase">Pachete Colectate</div>
+          <div class="text-xl font-bold text-cyan-300"><span id="snake-count">0</span> / 28</div>
+        </div>
+      </div>
+
+      <div class="w-full h-3 rounded-full bg-black border border-cyan-500/30 overflow-hidden mb-5">
+        <div id="snake-progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-cyan-300 transition-all duration-150" style="width: 0%;"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div class="lg:col-span-8">
+          <div id="snake-canvas-wrap" class="w-full aspect-[4/3] max-h-[430px] mx-auto rounded-2xl bg-black border-2 border-cyan-400/45 glow-cyan overflow-hidden">
+            <canvas id="snake-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 flex flex-col items-center text-center space-y-4">
+          <div class="w-full rounded-2xl bg-panel border border-cyan-500/25 p-4 font-mono text-xs text-cyan-100/85 space-y-2">
+            <div class="text-cyan-300 font-bold uppercase">Instrucțiuni Navigare</div>
+            <p>Folosește <strong class="text-white">W A S D</strong>, <strong class="text-white">Săgețile</strong> sau butoanele tactile pentru a colecta toate cele <strong class="text-cyan-300">28 noduri albastre</strong>.</p>
+            <p id="snake-status" class="text-cyan-300/80 pt-1">Sistem activ. Colectează nodurile luminoase.</p>
+          </div>
+
+          <!-- D-Pad tactil -->
+          <div class="grid grid-cols-3 gap-2 w-44 font-mono">
+            <div></div>
+            <button type="button" onclick="setSnakeDirection(0, -1)" class="h-12 rounded-xl bg-panel hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 font-bold text-lg cursor-pointer">▲</button>
+            <div></div>
+            <button type="button" onclick="setSnakeDirection(-1, 0)" class="h-12 rounded-xl bg-panel hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 font-bold text-lg cursor-pointer">◀</button>
+            <button type="button" onclick="setSnakeDirection(0, 1)" class="h-12 rounded-xl bg-panel hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 font-bold text-lg cursor-pointer">▼</button>
+            <button type="button" onclick="setSnakeDirection(1, 0)" class="h-12 rounded-xl bg-panel hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 font-bold text-lg cursor-pointer">▶</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- HACK 3: 📡 ACORDAJ FRECVENȚE AVANSAT (4 CANALE + OSCILOSCOP + DRIFT)  -->
+    <!-- ===================================================================== -->
+    <section id="screen-hack3" class="hidden rounded-3xl bg-obsidian/95 border border-cyan-400/40 glow-cyan p-5 sm:p-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-cyan-500/20 pb-4 mb-5">
+        <div>
+          <span class="text-xs font-mono uppercase tracking-widest text-cyan-400">Modul 03 / 03 • Calibrare Oscilator Criptat</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">📡 Acordaj Frecvențe (4 Canale)</h2>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="px-4 py-2 rounded-2xl bg-panel border border-cyan-400/40 font-mono text-right">
+            <div class="text-[11px] text-cyan-300/70 uppercase">Sincronizare</div>
+            <div id="freq-lock-pct" class="text-xl font-bold text-cyan-300">0%</div>
+          </div>
+          <div class="px-4 py-2 rounded-2xl bg-panel border border-cyan-400/40 font-mono text-right">
+            <div class="text-[11px] text-cyan-300/70 uppercase">Lock Hold</div>
+            <div id="freq-hold-timer" class="text-xl font-bold text-amber-300">0.0s / 3.0s</div>
+          </div>
+        </div>
+      </div>
+
+      <p class="text-xs sm:text-sm text-cyan-100/75 mb-4 font-mono">
+        Aliniază toate cele 4 canale (<strong class="text-cyan-300">CH-01 → CH-04</strong>) peste unda țintă (tastele <strong class="text-white">1-4</strong> selectează canalul, <strong class="text-white">A/D</strong> sau <strong class="text-white">◀/▶</strong> ajustează fin) și menține <strong class="text-cyan-300">≥ 95% timp de 3.0s</strong>.
+      </p>
+
+      <!-- Osciloscop live -->
+      <div class="w-full h-44 sm:h-52 rounded-2xl bg-black border-2 border-cyan-400/40 glow-cyan overflow-hidden mb-5 relative">
+        <canvas id="freq-scope-canvas" class="w-full h-full block"></canvas>
+        <div class="absolute top-2.5 left-3 px-2.5 py-1 rounded-lg bg-black/80 border border-cyan-500/35 font-mono text-[11px] text-cyan-200 flex flex-wrap items-center gap-3">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span> Undă Țintă (Drift activ)</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Semnalul Tău</span>
+        </div>
+      </div>
+
+      <!-- 4 canale -->
+      <div id="freq-bands-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5"></div>
+
+      <!-- Bară locking 3.0s -->
+      <div class="rounded-2xl bg-panel border border-cyan-500/25 p-4">
+        <div class="flex items-center justify-between text-xs font-mono text-cyan-200 mb-2">
+          <span>SIGNAL LOCK (menține ≥ 95%)</span>
+          <span id="freq-status-label" class="text-cyan-300 font-bold">Ajustează cele 4 canale pentru sincronizare...</span>
+        </div>
+        <div class="w-full h-3.5 rounded-full bg-black border border-cyan-500/30 overflow-hidden">
+          <div id="freq-progress-bar" class="h-full bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400 transition-all duration-100" style="width: 0%;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ECRAN FINAL: ACCESS GRANTED + RADIO + GPS + 2 IMAGINI VAPOR DP         -->
+    <!-- ===================================================================== -->
+    <section id="screen-granted" class="hidden space-y-6">
+      <div class="rounded-3xl bg-gradient-to-r from-cyan-950/90 via-obsidian to-blue-950/90 border-2 border-cyan-400 glow-cyan-strong p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-400/20 border border-emerald-400 text-emerald-200 font-mono text-xs font-bold uppercase tracking-widest mb-2">
+            <span>●</span> Canal Deblocat • SLAX RP
+          </div>
+          <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white text-glow">
+            ACCESS GRANTED // SYSTEM BREACHED
+          </h2>
+          <p class="text-sm sm:text-base text-cyan-100/80 mt-1">
+            Telemetria maritimă și coordonatele cargoului <strong class="text-cyan-300">DP</strong> sunt disponibile mai jos.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onclick="resetMission()"
+          class="px-5 py-3 rounded-2xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-mono font-bold text-sm transition cursor-pointer shrink-0"
+        >
+          ↺ RESETARE TERMINAL
+        </button>
+      </div>
+
+      <!-- Radio + GPS -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 rounded-3xl bg-obsidian/95 border border-cyan-400/35 p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3 h-3 rounded-full bg-cyan-400 animate-pulse"></span>
+                <h3 class="text-lg font-bold text-white font-mono">📻 Transmisie Radio Interceptată</h3>
+              </div>
+              <button
+                type="button"
+                onclick="playRadioTransmission()"
+                class="px-3.5 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 font-mono text-xs font-bold transition cursor-pointer"
+              >
+                🔊 REASCULTĂ TRANSMISIA
+              </button>
+            </div>
+
+            <div class="rounded-2xl bg-black/85 border border-cyan-500/25 p-4 font-mono text-xs sm:text-sm text-cyan-100 leading-relaxed space-y-2">
+              <div class="text-cyan-400 text-xs uppercase tracking-wider">[Frecvență 156.800 MHz • Canal Maritim DP]</div>
+              <p id="radio-transcript">
+                „Atenție. Semnal interceptat de pe cargoul DP. Trebuie recuperat un stick de date de la o persoană aflată la bordul navei. Coordonatele GPS au fost transmise pe terminal.”
+              </p>
+              <div id="radio-status" class="text-xs text-cyan-300/80 pt-1">
+                Sinteză vocală + semnal radio pregătit. Apasă „REASCULTĂ TRANSMISIA” pentru reaudiere.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 rounded-3xl bg-obsidian/95 border border-cyan-400/35 p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <h3 class="text-lg font-bold text-white font-mono mb-3">📍 Coordonate GPS — Vapor DP</h3>
+            <div class="rounded-2xl bg-black/85 border border-cyan-500/25 p-4 mb-4">
+              <div class="text-[11px] font-mono uppercase tracking-wider text-cyan-300/70 mb-1">Poziție maritimă cargou DP</div>
+              <div id="gps-coords-text" class="text-base sm:text-lg font-mono font-bold text-cyan-300 select-all">
+                3054.82, -4712.40 // PORT SECTOR DP-09
+              </div>
+              <div class="text-xs font-mono text-cyan-200/70 mt-1">34°02'18.4"N 118°31'44.9"W • Cargou DP</div>
+            </div>
+          </div>
+
+          <button
+            id="btn-copy-gps"
+            type="button"
+            onclick="copyGpsCoordinates()"
+            class="w-full py-3 px-4 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 font-mono text-sm font-bold transition cursor-pointer"
+          >
+            📋 COPIAZĂ COORDONATELE
+          </button>
+        </div>
+      </div>
+
+      <!-- Cele 2 imagini tactice ale vaporului DP (click pentru mărire) -->
+      <div class="rounded-3xl bg-obsidian/95 border border-cyan-400/35 p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h3 class="text-lg sm:text-xl font-bold text-white font-mono">🛰️ Recunoaștere Vizuală — Vapor DP (Click pentru mărire)</h3>
+          <span class="text-xs font-mono text-cyan-300/75">2 cadre tactice disponibile</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <button
+            type="button"
+            onclick="openShipModal(1)"
+            class="group text-left rounded-2xl bg-black border border-cyan-400/35 hover:border-cyan-300 glow-cyan overflow-hidden transition cursor-pointer flex flex-col"
+          >
+            <div class="w-full aspect-video relative overflow-hidden">
+              <canvas id="ship-canvas-1" class="w-full h-full block"></canvas>
+              <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-black/80 border border-cyan-400/50 text-[11px] font-mono text-cyan-200 group-hover:bg-cyan-400 group-hover:text-slate-950 transition">
+                🔍 Mărește Cadru 1
+              </span>
+            </div>
+            <div class="p-3.5 bg-panel/95 border-t border-cyan-500/20 flex items-center justify-between">
+              <span class="font-mono text-xs sm:text-sm font-bold text-cyan-200">Cadru 01 — Pupă / Coș „DP”</span>
+              <span class="font-mono text-xs text-cyan-400">Inspectează →</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onclick="openShipModal(2)"
+            class="group text-left rounded-2xl bg-black border border-cyan-400/35 hover:border-cyan-300 glow-cyan overflow-hidden transition cursor-pointer flex flex-col"
+          >
+            <div class="w-full aspect-video relative overflow-hidden">
+              <canvas id="ship-canvas-2" class="w-full h-full block"></canvas>
+              <span class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-black/80 border border-cyan-400/50 text-[11px] font-mono text-cyan-200 group-hover:bg-cyan-400 group-hover:text-slate-950 transition">
+                🔍 Mărește Cadru 2
+              </span>
+            </div>
+            <div class="p-3.5 bg-panel/95 border-t border-cyan-500/20 flex items-center justify-between">
+              <span class="font-mono text-xs sm:text-sm font-bold text-cyan-200">Cadru 02 — Tribord, Containere &amp; Heliport</span>
+              <span class="font-mono text-xs text-cyan-400">Inspectează →</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL MĂRIRE IMAGINE TACTICĂ VAPOR DP -->
+  <div id="ship-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4" onclick="closeShipModal()">
+    <div class="max-w-4xl w-full rounded-3xl bg-obsidian border-2 border-cyan-400 glow-cyan-strong overflow-hidden" onclick="event.stopPropagation()">
+      <div class="px-5 py-4 bg-panel border-b border-cyan-500/25 flex items-center justify-between gap-3">
+        <div>
+          <h4 id="ship-modal-title" class="text-base sm:text-lg font-bold text-white font-mono">Cadru Tactic — Vapor DP</h4>
+          <p id="ship-modal-desc" class="text-xs text-cyan-200/75 font-mono">Inspecție detaliată a navei</p>
+        </div>
+        <button type="button" onclick="closeShipModal()" class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/50 text-cyan-200 font-mono text-xs font-bold cursor-pointer">
+          ✕ Închide
+        </button>
+      </div>
+      <div class="w-full aspect-video bg-black">
+        <canvas id="ship-modal-canvas" class="w-full h-full block"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERLAY JUMP SCARE PIXEL-ART DUPĂ FINALIZAREA HACK 3 -->
+  <div id="jumpscare-overlay" class="hidden fixed inset-0 z-[60] bg-[#020408] flex flex-col items-center justify-center overflow-hidden select-none">
+    <div id="jumpscare-flash" class="absolute inset-0 pointer-events-none opacity-0 bg-cyan-400"></div>
+    <div class="relative z-10 w-full h-full flex flex-col items-center justify-center p-4">
+      <canvas id="jumpscare-canvas" width="96" height="96" class="w-[82vw] max-w-[500px] aspect-square pixelated-canvas jumpscare-active"></canvas>
+      <div class="mt-4 px-4 py-1.5 bg-black/90 border border-red-500/80 text-red-400 font-mono text-lg sm:text-2xl font-black tracking-[0.25em] uppercase animate-pulse">
+        SYSTEM OVERRIDE // INTRUSION
+      </div>
+    </div>
+  </div>
+
+  <footer class="relative z-10 border-t border-cyan-500/20 bg-obsidian/85 py-3 px-4 text-center font-mono text-xs text-cyan-300/60">
+    SLAX RP Tactical Interface • Sesiune 15:00 • Toate sistemele funcționale
+  </footer>
+
+  <script>
+    /* =========================================================================
+       1. STAREA GLOBALĂ (SESIUNE FIXĂ 15:00)
+       ========================================================================= */
+    const state = {
+      stage: 'start', // 'start' | 'hack1' | 'hack2' | 'hack3' | 'jumpscare' | 'granted'
+      fixedSessionMinutes: 15,
+      sessionSeconds: 15 * 60,
+      timerInterval: null,
+      muted: false,
+
+      // Hack 1: Rapid Type (42 chei)
+      rapidTotalKeys: 42,
+      rapidIndex: 0,
+      rapidSequence: [],
+      rapidFuseMs: 3200,
+      rapidFuseMaxMs: 3200,
+      rapidFuseInterval: null,
+
+      // Hack 2: Snake (28 pachete de date)
+      snakeTotalPackets: 28,
+      snakeCollected: 0,
+      snakeCols: 22,
+      snakeRows: 16,
+      snakeBody: [],
+      snakeDir: { x: 1, y: 0 },
+      snakeNextDir: { x: 1, y: 0 },
+      snakeFood: { x: 14, y: 8 },
+      snakeLoopId: null,
+      snakeLastTick: 0,
+      snakeTickMs: 125,
+
+      // Hack 3: Frecvențe Avansat (4 canale + drift + lock 3.0s)
+      freqBands: [],
+      freqSelectedBand: 0,
+      freqLocked: false,
+      freqHoldMs: 0,
+      freqRequiredHoldMs: 3000,
+      freqAnimId: null,
+      freqLastFrameTime: 0,
+      freqDriftPhase: 0,
+
+      // Jump Scare & Modal
+      jumpscareTimeout: null,
+      jumpscareFlashInterval: null,
+      activeModalShipId: null,
+    };
+
+    /* =========================================================================
+       2. MOTOR AUDIO WEB AUDIO API + SPEECH SYNTHESIS
+       ========================================================================= */
+    const audioHolder = { ctx: null };
+
+    function ensureAudioContext() {
+      try {
+        if (!audioHolder.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            audioHolder.ctx = new AudioCtx();
+          }
+        }
+        if (audioHolder.ctx && audioHolder.ctx.state === 'suspended') {
+          audioHolder.ctx.resume().catch(() => {});
+        }
+      } catch (_) {}
+      return audioHolder.ctx;
+    }
+
+    function toggleMute() {
+      state.muted = !state.muted;
+      const iconEl = document.getElementById('sound-icon');
+      if (iconEl) iconEl.textContent = state.muted ? '🔇' : '🔊';
+      if (!state.muted) {
+        ensureAudioContext();
+        playTone(680, 0.08, 'sine', 0.12);
+      }
+    }
+
+    function playTone(freq, duration = 0.12, type = 'triangle', gainPeak = 0.14, delay = 0) {
+      if (state.muted) return;
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      try {
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.001, gainPeak), now + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (_) {}
+    }
+
+    function playKeySound(success = true) {
+      if (success) {
+        playTone(720 + (state.rapidIndex % 9) * 32, 0.06, 'triangle', 0.12);
+      } else {
+        playTone(185, 0.13, 'sawtooth', 0.12);
+      }
+    }
+
+    function playPickupSound() {
+      playTone(587.33, 0.08, 'sine', 0.14, 0);
+      playTone(880, 0.11, 'sine', 0.14, 0.055);
+    }
+
+    function playStageAdvanceSound() {
+      playTone(523.25, 0.1, 'triangle', 0.14, 0);
+      playTone(659.25, 0.1, 'triangle', 0.14, 0.09);
+      playTone(783.99, 0.14, 'triangle', 0.15, 0.18);
+      playTone(1046.5, 0.22, 'sine', 0.16, 0.28);
+    }
+
+    function playRadioNoiseBurst(durationSec = 0.8) {
+      if (state.muted) return;
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      try {
+        const bufferSize = Math.floor(ctx.sampleRate * durationSec);
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * 0.24;
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1450, ctx.currentTime);
+        filter.Q.setValueAtTime(2.3, ctx.currentTime);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationSec);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        noise.start();
+        noise.stop(ctx.currentTime + durationSec);
+      } catch (_) {}
+    }
+
+    function playRadioTransmission() {
+      const transcript = document.getElementById('radio-transcript')?.textContent?.trim() ||
+        'Atenție. Semnal interceptat de pe cargoul DP. Trebuie recuperat un stick de date de la o persoană aflată la bordul navei. Coordonatele GPS au fost transmise pe terminal.';
+      const statusEl = document.getElementById('radio-status');
+
+      playRadioNoiseBurst(0.55);
+      playTone(920, 0.09, 'sine', 0.1, 0.02);
+      playTone(1180, 0.09, 'sine', 0.1, 0.12);
+
+      if (statusEl) {
+        statusEl.textContent = 'Se transmite mesajul radio interceptat de pe cargoul DP...';
+      }
+
+      if (!state.muted && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(transcript);
+          utter.lang = 'ro-RO';
+          utter.rate = 1.02;
+          utter.pitch = 0.94;
+          utter.onend = () => {
+            playRadioNoiseBurst(0.35);
+            if (statusEl) {
+              statusEl.textContent = 'Transmisie încheiată. Apasă „REASCULTĂ TRANSMISIA” pentru a asculta din nou.';
+            }
+          };
+          window.speechSynthesis.speak(utter);
+        } catch (_) {
+          if (statusEl) {
+            statusEl.textContent = 'Semnal radio sintetizat redat (sinteza vocală indisponibilă în acest browser).';
+          }
+        }
+      } else if (statusEl) {
+        statusEl.textContent = state.muted
+          ? 'Sunetul este pe mut. Activează 🔊 pentru audio.'
+          : 'Semnal radio sintetizat redat.';
+      }
+    }
+
+    function playJumpScareSound() {
+      if (state.muted) return;
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      try {
+        const now = ctx.currentTime;
+        const duration = 1.8;
+
+        const subOsc = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        subOsc.type = 'sawtooth';
+        subOsc.frequency.setValueAtTime(118, now);
+        subOsc.frequency.exponentialRampToValueAtTime(32, now + duration);
+
+        subGain.gain.setValueAtTime(0.001, now);
+        subGain.gain.exponentialRampToValueAtTime(0.42, now + 0.03);
+        subGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        subOsc.connect(subGain);
+        subGain.connect(ctx.destination);
+        subOsc.start(now);
+        subOsc.stop(now + duration);
+
+        const carrier = ctx.createOscillator();
+        const mod = ctx.createOscillator();
+        const modGain = ctx.createGain();
+        const screechGain = ctx.createGain();
+
+        carrier.type = 'square';
+        carrier.frequency.setValueAtTime(1480, now);
+        carrier.frequency.linearRampToValueAtTime(2650, now + 0.35);
+        carrier.frequency.linearRampToValueAtTime(980, now + 1.05);
+        carrier.frequency.linearRampToValueAtTime(2150, now + duration);
+
+        mod.type = 'sawtooth';
+        mod.frequency.setValueAtTime(56, now);
+        modGain.gain.setValueAtTime(420, now);
+
+        screechGain.gain.setValueAtTime(0.001, now);
+        screechGain.gain.exponentialRampToValueAtTime(0.26, now + 0.02);
+        screechGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        mod.connect(modGain);
+        modGain.connect(carrier.frequency);
+        carrier.connect(screechGain);
+        screechGain.connect(ctx.destination);
+
+        mod.start(now);
+        carrier.start(now);
+        mod.stop(now + duration);
+        carrier.stop(now + duration);
+
+        const bufferSize = Math.floor(ctx.sampleRate * duration);
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const bandpass = ctx.createBiquadFilter();
+        bandpass.type = 'bandpass';
+        bandpass.frequency.setValueAtTime(2200, now);
+        bandpass.Q.setValueAtTime(1.1, now);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.3, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        noise.connect(bandpass);
+        bandpass.connect(noiseGain);
+        noiseGain.connect(ctx.destination);
+        noise.start(now);
+        noise.stop(now + duration);
+      } catch (_) {}
+    }
+
+    /* =========================================================================
+       3. NOTIFICĂRI & CRONOMETRU GLOBAL 15:00
+       ========================================================================= */
+    let toastTimeout = null;
+    function showToast(message) {
+      const banner = document.getElementById('toast-banner');
+      const textEl = document.getElementById('toast-text');
+      if (!banner || !textEl) return;
+      textEl.textContent = message;
+      banner.classList.remove('hidden');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => banner.classList.add('hidden'), 4000);
+    }
+
+    function hideToast() {
+      document.getElementById('toast-banner')?.classList.add('hidden');
+    }
+
+    function renderTimer() {
+      const mins = Math.floor(state.sessionSeconds / 60);
+      const secs = state.sessionSeconds % 60;
+      const timerEl = document.getElementById('global-timer');
+      if (!timerEl) return;
+      timerEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      if (state.sessionSeconds <= 60) {
+        timerEl.classList.add('text-rose-400');
+        timerEl.classList.remove('text-cyan-300');
+      } else {
+        timerEl.classList.remove('text-rose-400');
+        timerEl.classList.add('text-cyan-300');
+      }
+    }
+
+    function startSessionTimer() {
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      state.sessionSeconds = state.fixedSessionMinutes * 60;
+      renderTimer();
+      state.timerInterval = setInterval(() => {
+        if (state.sessionSeconds > 0) {
+          state.sessionSeconds -= 1;
+          renderTimer();
+        } else {
+          clearInterval(state.timerInterval);
+          showToast('Timpul sesiunii RP (15:00) a expirat. Apasă Reset pentru a relua.');
+        }
+      }, 1000);
+    }
+
+    /* =========================================================================
+       4. NAVIGARE ÎNTRE ETAPE
+       ========================================================================= */
+    function updateStepBadges(activeStage) {
+      const map = {
+        start: 'step-badge-start',
+        hack1: 'step-badge-hack1',
+        hack2: 'step-badge-hack2',
+        hack3: 'step-badge-hack3',
+        granted: 'step-badge-granted',
+      };
+      const normalized = activeStage === 'jumpscare' ? 'hack3' : activeStage;
+      const order = ['start', 'hack1', 'hack2', 'hack3', 'granted'];
+      const activeIdx = order.indexOf(normalized);
+
+      order.forEach((key, idx) => {
+        const el = document.getElementById(map[key]);
+        if (!el) return;
+        el.className = 'py-1.5 px-2 rounded-lg text-center border truncate transition ';
+        if (idx === activeIdx) {
+          el.className += 'bg-cyan-500/25 border-cyan-400 text-cyan-100 font-bold glow-cyan';
+        } else if (idx < activeIdx) {
+          el.className += 'bg-cyan-950/60 border-cyan-500/40 text-cyan-300/85 font-semibold';
+        } else {
+          el.className += 'bg-panel/70 border-cyan-500/20 text-cyan-200/45';
+        }
+      });
+    }
+
+    function stopAllLoops() {
+      if (state.rapidFuseInterval) {
+        clearInterval(state.rapidFuseInterval);
+        state.rapidFuseInterval = null;
+      }
+      if (state.snakeLoopId) {
+        cancelAnimationFrame(state.snakeLoopId);
+        state.snakeLoopId = null;
+      }
+      if (state.freqAnimId) {
+        cancelAnimationFrame(state.freqAnimId);
+        state.freqAnimId = null;
+      }
+      if (state.jumpscareTimeout) {
+        clearTimeout(state.jumpscareTimeout);
+        state.jumpscareTimeout = null;
+      }
+      if (state.jumpscareFlashInterval) {
+        clearInterval(state.jumpscareFlashInterval);
+        state.jumpscareFlashInterval = null;
+      }
+      document.getElementById('jumpscare-overlay')?.classList.add('hidden');
+    }
+
+    function showScreen(stageName) {
+      state.stage = stageName;
+      stopAllLoops();
+
+      const screens = {
+        start: document.getElementById('screen-start'),
+        hack1: document.getElementById('screen-hack1'),
+        hack2: document.getElementById('screen-hack2'),
+        hack3: document.getElementById('screen-hack3'),
+        granted: document.getElementById('screen-granted'),
+      };
+
+      Object.entries(screens).forEach(([key, el]) => {
+        if (!el) return;
+        if (key === stageName) el.classList.remove('hidden');
+        else el.classList.add('hidden');
+      });
+
+      updateStepBadges(stageName);
+
+      if (stageName === 'hack1') initHack1RapidType();
+      else if (stageName === 'hack2') initHack2Snake();
+      else if (stageName === 'hack3') initHack3Frequencies();
+      else if (stageName === 'granted') initGrantedScreen();
+    }
+
+    function startHackingSequence() {
+      ensureAudioContext();
+      playStageAdvanceSound();
+      startSessionTimer();
+      showToast('Sistem SLAX RP inițiat (15:00)! Modul 1: Rapid Type (42 chei).');
+      showScreen('hack1');
+    }
+
+    function resetMission() {
+      stopAllLoops();
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
+      closeShipModal();
+      state.sessionSeconds = state.fixedSessionMinutes * 60;
+      renderTimer();
+      playTone(440, 0.1, 'triangle', 0.12);
+      showScreen('start');
+      showToast('Terminalul SLAX RP a fost resetat la 15:00.');
+    }
+
+    /* =========================================================================
+       5. HACK 1: RAPID TYPE (42 CHEI)
+       ========================================================================= */
+    function initHack1RapidType() {
+      const pool = ['Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F', 'Z', 'X', 'C', 'V'];
+      const seq = [];
+      for (let i = 0; i < state.rapidTotalKeys; i++) {
+        seq.push(pool[Math.floor(Math.random() * pool.length)]);
+      }
+      state.rapidSequence = seq;
+      state.rapidIndex = 0;
+      state.rapidFuseMs = state.rapidFuseMaxMs;
+      renderRapidType();
+
+      state.rapidFuseInterval = setInterval(() => {
+        if (state.stage !== 'hack1') return;
+        state.rapidFuseMs -= 75;
+        const fuseEl = document.getElementById('rapid-fuse-bar');
+        if (fuseEl) {
+          fuseEl.style.width = `${Math.max(0, (state.rapidFuseMs / state.rapidFuseMaxMs) * 100)}%`;
+        }
+        if (state.rapidFuseMs <= 0) {
+          state.rapidFuseMs = state.rapidFuseMaxMs;
+          state.rapidIndex = Math.max(0, state.rapidIndex - 1);
+          playKeySound(false);
+          const fb = document.getElementById('rapid-feedback');
+          if (fb) {
+            fb.textContent = 'Timeout cheie — progres ajustat cu -1. Continuă!';
+            fb.className = 'text-xs sm:text-sm font-mono text-amber-300 mb-5';
+          }
+          renderRapidType();
+        }
+      }, 75);
+    }
+
+    function renderRapidType() {
+      const countEl = document.getElementById('rapid-count');
+      const barEl = document.getElementById('rapid-progress-bar');
+      const nextKeyEl = document.getElementById('rapid-next-key');
+      const boxEl = document.getElementById('rapid-chars-box');
+
+      if (countEl) countEl.textContent = String(state.rapidIndex);
+      if (barEl) barEl.style.width = `${Math.min(100, (state.rapidIndex / state.rapidTotalKeys) * 100)}%`;
+      if (nextKeyEl) nextKeyEl.textContent = state.rapidSequence[state.rapidIndex] || '✓';
+
+      if (!boxEl) return;
+      boxEl.innerHTML = '';
+
+      const windowSize = 12;
+      const startIdx = Math.max(0, Math.min(state.rapidIndex - 2, state.rapidTotalKeys - windowSize));
+      const endIdx = Math.min(state.rapidTotalKeys, startIdx + windowSize);
+
+      for (let i = startIdx; i < endIdx; i++) {
+        const tile = document.createElement('div');
+        tile.textContent = state.rapidSequence[i];
+        tile.className = 'w-9 h-10 rounded-xl flex items-center justify-center font-bold text-sm border transition ';
+        if (i < state.rapidIndex) {
+          tile.className += 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300/65';
+        } else if (i === state.rapidIndex) {
+          tile.className += 'bg-cyan-400 text-slate-950 border-cyan-200 scale-110 glow-cyan';
+        } else {
+          tile.className += 'bg-panel border-cyan-500/20 text-cyan-100/80';
+        }
+        boxEl.appendChild(tile);
+      }
+    }
+
+    function handleRapidInputKey(rawKey) {
+      if (state.stage !== 'hack1') return;
+      const expected = state.rapidSequence[state.rapidIndex];
+      if (!expected) return;
+
+      const normalized = String(rawKey || '').toUpperCase();
+      const feedbackEl = document.getElementById('rapid-feedback');
+
+      if (normalized === expected) {
+        state.rapidIndex += 1;
+        state.rapidFuseMs = state.rapidFuseMaxMs;
+        playKeySound(true);
+        if (feedbackEl) {
+          feedbackEl.textContent = `Cheie [${normalized}] acceptată (${state.rapidIndex}/42)`;
+          feedbackEl.className = 'text-xs sm:text-sm font-mono text-cyan-300 mb-5';
+        }
+        renderRapidType();
+
+        if (state.rapidIndex >= state.rapidTotalKeys) {
+          clearInterval(state.rapidFuseInterval);
+          state.rapidFuseInterval = null;
+          playStageAdvanceSound();
+          showToast('42/42 chei validate! Trecere automată la Modul 2: 🐍 Snake (28 pachete).');
+          setTimeout(() => {
+            if (state.stage === 'hack1') showScreen('hack2');
+          }, 700);
+        }
+      } else if (/^[A-Z0-9]$/.test(normalized)) {
+        state.rapidIndex = Math.max(0, state.rapidIndex - 1);
+        playKeySound(false);
+        if (feedbackEl) {
+          feedbackEl.textContent = `Greșit [${normalized}] — se cere [${expected}] (-1 cheie)`;
+          feedbackEl.className = 'text-xs sm:text-sm font-mono text-rose-400 mb-5';
+        }
+        renderRapidType();
+      }
+    }
+
+    /* =========================================================================
+       6. HACK 2: SNAKE DATA HARVEST (28 PACHETE DE DATE)
+       ========================================================================= */
+    function initHack2Snake() {
+      state.snakeCollected = 0;
+      resetSnakePosition();
+      spawnSnakeFood();
+      updateSnakeHud();
+      resizeSnakeCanvas();
+      drawSnakeFrame();
+
+      state.snakeLastTick = performance.now();
+      state.snakeLoopId = requestAnimationFrame(snakeLoop);
+    }
+
+    function resetSnakePosition() {
+      const cx = Math.floor(state.snakeCols / 2);
+      const cy = Math.floor(state.snakeRows / 2);
+      state.snakeBody = [
+        { x: cx, y: cy },
+        { x: cx - 1, y: cy },
+        { x: cx - 2, y: cy },
+      ];
+      state.snakeDir = { x: 1, y: 0 };
+      state.snakeNextDir = { x: 1, y: 0 };
+    }
+
+    function spawnSnakeFood() {
+      let candidate = { x: 15, y: 8 };
+      for (let attempt = 0; attempt < 250; attempt++) {
+        const x = Math.floor(Math.random() * state.snakeCols);
+        const y = Math.floor(Math.random() * state.snakeRows);
+        if (!state.snakeBody.some((s) => s.x === x && s.y === y)) {
+          candidate = { x, y };
+          break;
+        }
+      }
+      state.snakeFood = candidate;
+    }
+
+    function setSnakeDirection(nx, ny) {
+      if (state.stage !== 'hack2') return;
+      if (nx !== 0 && state.snakeDir.x === -nx) return;
+      if (ny !== 0 && state.snakeDir.y === -ny) return;
+      state.snakeNextDir = { x: nx, y: ny };
+    }
+
+    function updateSnakeHud() {
+      const countEl = document.getElementById('snake-count');
+      const barEl = document.getElementById('snake-progress-bar');
+      if (countEl) countEl.textContent = String(state.snakeCollected);
+      if (barEl) barEl.style.width = `${Math.min(100, (state.snakeCollected / state.snakeTotalPackets) * 100)}%`;
+    }
+
+    function stepSnakeLogic() {
+      state.snakeDir = { ...state.snakeNextDir };
+      const head = state.snakeBody[0];
+      const nextHead = {
+        x: head.x + state.snakeDir.x,
+        y: head.y + state.snakeDir.y,
+      };
+
+      const hitWall = nextHead.x < 0 || nextHead.x >= state.snakeCols || nextHead.y < 0 || nextHead.y >= state.snakeRows;
+      const hitSelf = state.snakeBody.some((seg) => seg.x === nextHead.x && seg.y === nextHead.y);
+
+      if (hitWall || hitSelf) {
+        playTone(200, 0.12, 'sawtooth', 0.12);
+        state.snakeCollected = Math.max(0, state.snakeCollected - 2);
+        updateSnakeHud();
+        resetSnakePosition();
+        const statusEl = document.getElementById('snake-status');
+        if (statusEl) {
+          statusEl.textContent = 'Coliziune detectată — recentrat în grilă (-2 pachete).';
+        }
+        return;
+      }
+
+      const ateFood = nextHead.x === state.snakeFood.x && nextHead.y === state.snakeFood.y;
+      state.snakeBody.unshift(nextHead);
+
+      if (ateFood) {
+        state.snakeCollected += 1;
+        playPickupSound();
+        updateSnakeHud();
+
+        if (state.snakeCollected >= state.snakeTotalPackets) {
+          cancelAnimationFrame(state.snakeLoopId);
+          state.snakeLoopId = null;
+          playStageAdvanceSound();
+          showToast('28/28 pachete extrase! Trecere automată la Modul 3: 📡 Acordaj Frecvențe.');
+          setTimeout(() => {
+            if (state.stage === 'hack2') showScreen('hack3');
+          }, 700);
+          return;
+        }
+
+        if (state.snakeBody.length > 12) state.snakeBody.pop();
+        spawnSnakeFood();
+      } else {
+        state.snakeBody.pop();
+      }
+    }
+
+    function resizeSnakeCanvas() {
+      const canvas = document.getElementById('snake-canvas');
+      if (!canvas || !canvas.parentElement) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(260, Math.floor(rect.width));
+      const h = Math.max(200, Math.floor(rect.height));
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
+
+    function drawSnakeFrame() {
+      const canvas = document.getElementById('snake-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const cellW = w / state.snakeCols;
+      const cellH = h / state.snakeRows;
+
+      ctx.fillStyle = '#040811';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.08)';
+      ctx.lineWidth = 1;
+      for (let c = 0; c <= state.snakeCols; c++) {
+        const x = Math.floor(c * cellW) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let r = 0; r <= state.snakeRows; r++) {
+        const y = Math.floor(r * cellH) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Nod de date albastru-cyan pulsant
+      const fx = (state.snakeFood.x + 0.5) * cellW;
+      const fy = (state.snakeFood.y + 0.5) * cellH;
+      const radius = Math.min(cellW, cellH) * 0.36;
+
+      ctx.save();
+      ctx.shadowColor = '#00e5ff';
+      ctx.shadowBlur = 15;
+      ctx.fillStyle = '#00e5ff';
+      ctx.beginPath();
+      ctx.arc(fx, fy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Șarpele cyan/albastru
+      state.snakeBody.forEach((seg, idx) => {
+        const pad = Math.min(cellW, cellH) * 0.12;
+        const sx = seg.x * cellW + pad;
+        const sy = seg.y * cellH + pad;
+        const sw = cellW - pad * 2;
+        const sh = cellH - pad * 2;
+
+        ctx.fillStyle = idx === 0 ? '#9efaff' : idx % 2 === 0 ? '#00c8ff' : '#0080ff';
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(sx, sy, sw, sh, 6);
+        } else {
+          ctx.rect(sx, sy, sw, sh);
+        }
+        ctx.fill();
+      });
+    }
+
+    function snakeLoop(timestamp) {
+      if (state.stage !== 'hack2') return;
+      if (timestamp - state.snakeLastTick >= state.snakeTickMs) {
+        state.snakeLastTick = timestamp;
+        stepSnakeLogic();
+        drawSnakeFrame();
+      }
+      state.snakeLoopId = requestAnimationFrame(snakeLoop);
+    }
+
+    /* =========================================================================
+       7. HACK 3: ACORDAJ FRECVENȚE AVANSAT (4 CANALE + DRIFT + 3.0s LOCK)
+       ========================================================================= */
+    function initHack3Frequencies() {
+      state.freqLocked = false;
+      state.freqHoldMs = 0;
+      state.freqSelectedBand = 0;
+      state.freqDriftPhase = 0;
+      state.freqLastFrameTime = performance.now();
+
+      state.freqBands = [
+        { id: 0, code: 'CH-01', label: 'Carrier VHF', unit: 'MHz', min: 80.0, max: 140.0, step: 0.5, baseTarget: 112.5, driftAmp: 2.0, current: 89.0, tolerance: 14.0 },
+        { id: 1, code: 'CH-02', label: 'Amplitudine Gain', unit: 'dB', min: 10.0, max: 90.0, step: 0.5, baseTarget: 68.5, driftAmp: 1.5, current: 28.0, tolerance: 14.0 },
+        { id: 2, code: 'CH-03', label: 'Defazaj Phase', unit: '°', min: 0.0, max: 180.0, step: 1.0, baseTarget: 124.0, driftAmp: 3.0, current: 40.0, tolerance: 24.0 },
+        { id: 3, code: 'CH-04', label: 'Harmonics', unit: 'kHz', min: 200.0, max: 320.0, step: 0.5, baseTarget: 276.0, driftAmp: 2.0, current: 220.0, tolerance: 16.0 },
+      ];
+
+      renderFrequencyBands();
+      state.freqAnimId = requestAnimationFrame(frequencyLoop);
+    }
+
+    function getDynamicTarget(band) {
+      const offset = Math.sin(state.freqDriftPhase + band.id * 1.45) * band.driftAmp;
+      return Number((band.baseTarget + offset).toFixed(1));
+    }
+
+    function selectFrequencyBand(bandId) {
+      state.freqSelectedBand = bandId;
+      state.freqBands.forEach((b) => {
+        const card = document.getElementById(`freq-card-${b.id}`);
+        if (!card) return;
+        if (b.id === bandId) {
+          card.classList.add('border-cyan-400', 'glow-cyan');
+          card.classList.remove('border-cyan-500/25');
+        } else {
+          card.classList.remove('border-cyan-400', 'glow-cyan');
+          card.classList.add('border-cyan-500/25');
+        }
+      });
+    }
+
+    function renderFrequencyBands() {
+      const container = document.getElementById('freq-bands-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      state.freqBands.forEach((band) => {
+        const dynTarget = getDynamicTarget(band);
+        const card = document.createElement('div');
+        card.id = `freq-card-${band.id}`;
+        card.onclick = () => selectFrequencyBand(band.id);
+        card.className = `rounded-2xl bg-panel border ${band.id === state.freqSelectedBand ? 'border-cyan-400 glow-cyan' : 'border-cyan-500/25'} p-4 transition cursor-pointer`;
+
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 font-mono">
+            <div>
+              <span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[11px] font-bold mr-1.5">${band.code}</span>
+              <span class="text-xs sm:text-sm font-bold text-white">${band.label}</span>
+              <div class="text-[11px] text-cyan-300 mt-0.5">Țintă live: <strong id="freq-target-${band.id}">${dynTarget.toFixed(1)} ${band.unit}</strong></div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="event.stopPropagation(); nudgeFrequency(${band.id}, -${band.step})" class="w-8 h-8 rounded-lg bg-obsidian hover:bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-bold cursor-pointer">-</button>
+              <span id="freq-val-${band.id}" class="min-w-[88px] text-center px-2 py-1 rounded-lg bg-black border border-cyan-400/35 text-amber-300 font-bold text-xs sm:text-sm">
+                ${band.current.toFixed(1)} ${band.unit}
+              </span>
+              <button type="button" onclick="event.stopPropagation(); nudgeFrequency(${band.id}, ${band.step})" class="w-8 h-8 rounded-lg bg-obsidian hover:bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-bold cursor-pointer">+</button>
+            </div>
+          </div>
+          <input
+            id="freq-slider-${band.id}"
+            type="range"
+            min="${band.min}"
+            max="${band.max}"
+            step="${band.step}"
+            value="${band.current}"
+            oninput="onFrequencySlider(${band.id}, this.value)"
+            class="w-full freq-slider"
+          />
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    function nudgeFrequency(bandId, delta) {
+      if (state.stage !== 'hack3' || state.freqLocked) return;
+      selectFrequencyBand(bandId);
+      const band = state.freqBands[bandId];
+      if (!band) return;
+      const nextVal = Math.max(band.min, Math.min(band.max, Number((band.current + delta).toFixed(1))));
+      band.current = nextVal;
+      const slider = document.getElementById(`freq-slider-${bandId}`);
+      if (slider) slider.value = String(nextVal);
+      onFrequencySlider(bandId, nextVal);
+    }
+
+    function onFrequencySlider(bandId, rawVal) {
+      if (state.stage !== 'hack3' || state.freqLocked) return;
+      selectFrequencyBand(bandId);
+      const band = state.freqBands[bandId];
+      if (!band) return;
+
+      const val = Number(parseFloat(rawVal).toFixed(1));
+      band.current = val;
+
+      const valEl = document.getElementById(`freq-val-${bandId}`);
+      if (valEl) valEl.textContent = `${val.toFixed(1)} ${band.unit}`;
+
+      const targetNow = getDynamicTarget(band);
+      const diff = Math.abs(band.current - targetNow);
+      if (diff <= band.step * 2) {
+        playTone(960, 0.045, 'sine', 0.07);
+      } else {
+        playTone(320 + (12 - Math.min(12, diff)) * 22, 0.035, 'triangle', 0.045);
+      }
+    }
+
+    function drawFrequencyOscilloscope(accuracyPct) {
+      const canvas = document.getElementById('freq-scope-canvas');
+      if (!canvas || !canvas.parentElement) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = Math.max(280, Math.floor(rect.width));
+      const h = Math.max(140, Math.floor(rect.height));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.fillStyle = '#030710';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.09)';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < w; gx += 32) {
+        ctx.beginPath();
+        ctx.moveTo(gx + 0.5, 0);
+        ctx.lineTo(gx + 0.5, h);
+        ctx.stroke();
+      }
+      for (let gy = 0; gy < h; gy += 28) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy + 0.5);
+        ctx.lineTo(w, gy + 0.5);
+        ctx.stroke();
+      }
+
+      const midY = h * 0.54;
+      const t0 = getDynamicTarget(state.freqBands[0]);
+      const t1 = getDynamicTarget(state.freqBands[1]);
+      const t2 = getDynamicTarget(state.freqBands[2]);
+      const t3 = getDynamicTarget(state.freqBands[3]);
+
+      // Undă țintă (cyan)
+      ctx.save();
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 3) {
+        const nx = x / w;
+        const f1 = (t0 / 22) * Math.PI * 2;
+        const f2 = (t3 / 45) * Math.PI * 2;
+        const amp = (t1 / 100) * (h * 0.33);
+        const phase = (t2 * Math.PI) / 180 + state.freqDriftPhase * 2.1;
+        const y = midY + Math.sin(nx * f1 + phase) * amp * 0.72 + Math.cos(nx * f2 - phase * 0.7) * amp * 0.34;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Unda jucătorului (amber -> verde la lock)
+      const u0 = state.freqBands[0].current;
+      const u1 = state.freqBands[1].current;
+      const u2 = state.freqBands[2].current;
+      const u3 = state.freqBands[3].current;
+
+      ctx.save();
+      ctx.strokeStyle = accuracyPct >= 95 ? '#34d399' : '#fbbf24';
+      ctx.shadowColor = accuracyPct >= 95 ? '#34d399' : '#fbbf24';
+      ctx.shadowBlur = accuracyPct >= 95 ? 14 : 6;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 3) {
+        const nx = x / w;
+        const f1 = (u0 / 22) * Math.PI * 2;
+        const f2 = (u3 / 45) * Math.PI * 2;
+        const amp = (u1 / 100) * (h * 0.33);
+        const phase = (u2 * Math.PI) / 180 + state.freqDriftPhase * 2.1;
+        const y = midY + Math.sin(nx * f1 + phase) * amp * 0.72 + Math.cos(nx * f2 - phase * 0.7) * amp * 0.34;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function frequencyLoop(timestamp) {
+      if (state.stage !== 'hack3') return;
+
+      const dtMs = Math.min(100, Math.max(0, timestamp - state.freqLastFrameTime));
+      state.freqLastFrameTime = timestamp;
+      state.freqDriftPhase += dtMs * 0.0005;
+
+      let totalScore = 0;
+      state.freqBands.forEach((band) => {
+        const dynTarget = getDynamicTarget(band);
+        const targetEl = document.getElementById(`freq-target-${band.id}`);
+        if (targetEl) targetEl.textContent = `${dynTarget.toFixed(1)} ${band.unit}`;
+
+        const diff = Math.abs(band.current - dynTarget);
+        const precisionZone = band.step * 2.4;
+        if (diff <= precisionZone) {
+          totalScore += 100;
+        } else {
+          totalScore += Math.max(0, 1 - (diff - precisionZone) / band.tolerance) * 100;
+        }
+      });
+
+      const accuracyPct = Math.round(totalScore / state.freqBands.length);
+      const pctEl = document.getElementById('freq-lock-pct');
+      const holdEl = document.getElementById('freq-hold-timer');
+      const barEl = document.getElementById('freq-progress-bar');
+      const statusEl = document.getElementById('freq-status-label');
+
+      if (pctEl) {
+        pctEl.textContent = `${accuracyPct}%`;
+        pctEl.className = accuracyPct >= 95 ? 'text-xl font-bold text-emerald-400' : 'text-xl font-bold text-cyan-300';
+      }
+
+      if (accuracyPct >= 95 && !state.freqLocked) {
+        state.freqHoldMs = Math.min(state.freqRequiredHoldMs, state.freqHoldMs + dtMs);
+        if (statusEl) {
+          statusEl.textContent = 'LOCKING SIGNAL... Menține alinierea!';
+          statusEl.className = 'text-emerald-400 font-bold';
+        }
+      } else if (!state.freqLocked) {
+        state.freqHoldMs = Math.max(0, state.freqHoldMs - dtMs * 1.35);
+        if (statusEl) {
+          statusEl.textContent = accuracyPct >= 80
+            ? 'Aproape aliniat (necesar ≥ 95%)...'
+            : 'Ajustează cele 4 canale pentru sincronizare...';
+          statusEl.className = 'text-cyan-300 font-bold';
+        }
+      }
+
+      const holdSec = (state.freqHoldMs / 1000).toFixed(1);
+      const lockPct = Math.round((state.freqHoldMs / state.freqRequiredHoldMs) * 100);
+
+      if (holdEl) holdEl.textContent = `${holdSec}s / 3.0s`;
+      if (barEl) barEl.style.width = `${lockPct}%`;
+
+      drawFrequencyOscilloscope(accuracyPct);
+
+      if (state.freqHoldMs >= state.freqRequiredHoldMs && !state.freqLocked) {
+        state.freqLocked = true;
+        cancelAnimationFrame(state.freqAnimId);
+        state.freqAnimId = null;
+        triggerPixelJumpScare();
+        return;
+      }
+
+      state.freqAnimId = requestAnimationFrame(frequencyLoop);
+    }
+
+    /* =========================================================================
+       7B. JUMP SCARE PIXEL-ART DUPĂ FINALIZAREA HACK 3
+       ========================================================================= */
+    function drawPixelHackerFace() {
+      const canvas = document.getElementById('jumpscare-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const W = 96;
+      const H = 96;
+      ctx.clearRect(0, 0, W, H);
+
+      ctx.fillStyle = '#03050a';
+      ctx.fillRect(0, 0, W, H);
+
+      for (let i = 0; i < 28; i++) {
+        const y = Math.floor(Math.random() * H);
+        const h = 1 + Math.floor(Math.random() * 3);
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(0, 229, 255, 0.3)' : 'rgba(255, 23, 68, 0.35)';
+        ctx.fillRect(0, y, W, h);
+      }
+
+      // Glugă hacker pixelată
+      ctx.fillStyle = '#0a1222';
+      for (let y = 8; y < 90; y++) {
+        const halfW = y < 34 ? 16 + (y - 8) : y < 68 ? 40 : 40 - Math.floor((y - 68) * 0.4);
+        ctx.fillRect(48 - halfW, y, halfW * 2, 1);
+      }
+
+      ctx.fillStyle = '#00e5ff';
+      for (let y = 10; y < 86; y += 2) {
+        const halfW = y < 34 ? 15 + (y - 10) : 38;
+        ctx.fillRect(48 - halfW, y, 2, 1);
+        ctx.fillRect(48 + halfW - 2, y, 2, 1);
+      }
+
+      // Mască / Craniu hacker pixel-art
+      ctx.fillStyle = '#e6f6ff';
+      for (let y = 20; y < 78; y++) {
+        let halfW = 24;
+        if (y < 28) halfW = 14 + (y - 20) * 1.3;
+        else if (y > 54) halfW = Math.max(6, 24 - (y - 54) * 0.85);
+        halfW = Math.floor(halfW);
+        ctx.fillRect(48 - halfW, y, halfW * 2, 1);
+      }
+
+      ctx.fillStyle = '#7c9cb8';
+      ctx.fillRect(26, 48, 8, 12);
+      ctx.fillRect(62, 48, 8, 12);
+
+      // Sprâncene ascuțite
+      ctx.fillStyle = '#04070d';
+      for (let i = 0; i < 14; i++) {
+        ctx.fillRect(28 + i, 33 + Math.floor(i * 0.4), 2, 3);
+        ctx.fillRect(66 - i, 33 + Math.floor(i * 0.4), 2, 3);
+      }
+
+      // Ochi negri cu pupile roșii + cyan
+      ctx.fillStyle = '#04070d';
+      ctx.fillRect(29, 39, 13, 8);
+      ctx.fillRect(54, 39, 13, 8);
+
+      ctx.fillStyle = '#ff1744';
+      ctx.fillRect(33, 41, 5, 4);
+      ctx.fillRect(58, 41, 5, 4);
+
+      ctx.fillStyle = '#00f0ff';
+      ctx.fillRect(35, 42, 2, 2);
+      ctx.fillRect(60, 42, 2, 2);
+
+      // Detalii mască
+      ctx.fillStyle = '#04070d';
+      ctx.fillRect(46, 68, 4, 9);
+      ctx.fillRect(47, 48, 2, 6);
+
+      // Zâmbet sinistru cu dinți pixeli
+      ctx.fillStyle = '#04070d';
+      for (let x = 31; x <= 65; x++) {
+        const curve = Math.floor(Math.pow((x - 48) / 5.2, 2));
+        const topY = 62 - curve;
+        ctx.fillRect(x, topY, 1, 7);
+      }
+
+      ctx.fillStyle = '#ffffff';
+      for (let x = 33; x <= 63; x += 4) {
+        const curve = Math.floor(Math.pow((x - 48) / 5.2, 2));
+        const topY = 63 - curve;
+        ctx.fillRect(x, topY, 2, 2);
+        ctx.fillRect(x + 1, topY + 3, 2, 2);
+      }
+    }
+
+    function triggerPixelJumpScare() {
+      state.stage = 'jumpscare';
+      const overlay = document.getElementById('jumpscare-overlay');
+      const flashEl = document.getElementById('jumpscare-flash');
+
+      drawPixelHackerFace();
+      playJumpScareSound();
+
+      if (overlay) overlay.classList.remove('hidden');
+
+      let tick = 0;
+      state.jumpscareFlashInterval = setInterval(() => {
+        tick += 1;
+        drawPixelHackerFace();
+        if (!flashEl) return;
+        if (tick % 3 === 0) {
+          flashEl.style.backgroundColor = '#00e5ff';
+          flashEl.style.opacity = '0.32';
+        } else if (tick % 3 === 1) {
+          flashEl.style.backgroundColor = '#ff1744';
+          flashEl.style.opacity = '0.28';
+        } else {
+          flashEl.style.opacity = '0';
+        }
+      }, 95);
+
+      state.jumpscareTimeout = setTimeout(() => {
+        if (state.jumpscareFlashInterval) {
+          clearInterval(state.jumpscareFlashInterval);
+          state.jumpscareFlashInterval = null;
+        }
+        document.getElementById('jumpscare-overlay')?.classList.add('hidden');
+        playStageAdvanceSound();
+        showScreen('granted');
+      }, 1850);
+    }
+
+    /* =========================================================================
+       8. ECRAN FINAL ACCESS GRANTED: RADIO, GPS ȘI CELE 2 IMAGINI VAPOR DP
+       ========================================================================= */
+    function initGrantedScreen() {
+      renderShipScene('ship-canvas-1', 1);
+      renderShipScene('ship-canvas-2', 2);
+      playRadioTransmission();
+    }
+
+    function copyGpsCoordinates() {
+      const coords = document.getElementById('gps-coords-text')?.textContent?.trim() || '3054.82, -4712.40 // PORT SECTOR DP-09';
+      const btn = document.getElementById('btn-copy-gps');
+
+      let copied = false;
+      try {
+        const helper = document.createElement('textarea');
+        helper.value = coords;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(helper);
+      } catch (_) {
+        copied = false;
+      }
+
+      playTone(880, 0.09, 'sine', 0.12);
+      if (btn) {
+        const prev = btn.textContent;
+        btn.textContent = copied ? '✓ COPIAT!' : `Coordonate: ${coords}`;
+        setTimeout(() => {
+          btn.textContent = prev || '📋 COPIAZĂ COORDONATELE';
+        }, 2000);
+      }
+      showToast(`Coordonate GPS (${coords}) copiate în clipboard.`);
+    }
+
+    /* Desenează înaltă definiție cele două cadre tactice ale cargoului DP */
+    function renderShipScene(canvasId, variant) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas || !canvas.parentElement) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const w = Math.max(320, Math.floor(rect.width));
+      const h = Math.max(180, Math.floor(rect.height));
+      canvas.width = w;
+      canvas.height = h;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Cer maritim
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.56);
+      skyGrad.addColorStop(0, '#5c809e');
+      skyGrad.addColorStop(1, '#9eb9ce');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h * 0.56);
+
+      // Siluete munți îndepărtați la orizont
+      ctx.fillStyle = 'rgba(72, 99, 124, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.56);
+      ctx.lineTo(w * 0.18, h * 0.51);
+      ctx.lineTo(w * 0.36, h * 0.54);
+      ctx.lineTo(w * 0.62, h * 0.50);
+      ctx.lineTo(w * 0.85, h * 0.52);
+      ctx.lineTo(w, h * 0.50);
+      ctx.lineTo(w, h * 0.56);
+      ctx.closePath();
+      ctx.fill();
+
+      // Mare
+      const seaGrad = ctx.createLinearGradient(0, h * 0.55, 0, h);
+      seaGrad.addColorStop(0, '#2a5275');
+      seaGrad.addColorStop(1, '#0f2338');
+      ctx.fillStyle = seaGrad;
+      ctx.fillRect(0, h * 0.55, w, h * 0.45);
+
+      if (variant === 1) {
+        // CADRU 1: Pupă și tribord cu coșul albastru-alb marcat „DP”
+        const waterY = h * 0.74;
+
+        // Coca inferioară roșie
+        ctx.fillStyle = '#992e2e';
+        ctx.beginPath();
+        ctx.moveTo(w * 0.14, waterY + h * 0.08);
+        ctx.lineTo(w * 0.82, waterY - h * 0.07);
+        ctx.lineTo(w * 0.80, waterY - h * 0.02);
+        ctx.lineTo(w * 0.15, waterY + h * 0.11);
+        ctx.closePath();
+        ctx.fill();
+
+        // Coca superioară neagră
+        ctx.fillStyle = '#18212e';
+        ctx.beginPath();
+        ctx.moveTo(w * 0.11, waterY - h * 0.05);
+        ctx.lineTo(w * 0.83, waterY - h * 0.17);
+        ctx.lineTo(w * 0.82, waterY - h * 0.07);
+        ctx.lineTo(w * 0.14, waterY + h * 0.08);
+        ctx.closePath();
+        ctx.fill();
+
+        // Suprastructura alb-gri
+        ctx.fillStyle = '#cfd9e3';
+        ctx.fillRect(w * 0.25, waterY - h * 0.34, w * 0.28, h * 0.22);
+
+        // Coșul DP
+        ctx.fillStyle = '#2d6fa3';
+        ctx.beginPath();
+        ctx.moveTo(w * 0.25, waterY - h * 0.16);
+        ctx.lineTo(w * 0.28, waterY - h * 0.48);
+        ctx.lineTo(w * 0.37, waterY - h * 0.48);
+        ctx.lineTo(w * 0.39, waterY - h * 0.16);
+        ctx.closePath();
+        ctx.fill();
+
+        // Bandă albă + literele DP
+        ctx.fillStyle = '#eaf2f8';
+        ctx.fillRect(w * 0.265, waterY - h * 0.40, w * 0.115, h * 0.13);
+        ctx.fillStyle = '#1b4f7a';
+        ctx.font = `900 ${Math.max(14, Math.floor(h * 0.078))}px Inter, sans-serif`;
+        ctx.fillText('D', w * 0.278, waterY - h * 0.31);
+        ctx.fillText('P', w * 0.324, waterY - h * 0.30);
+
+        // Catarg radar
+        ctx.strokeStyle = '#dce6f0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.44, waterY - h * 0.34);
+        ctx.lineTo(w * 0.44, waterY - h * 0.50);
+        ctx.stroke();
+
+        // Containere colorate pe puntea din față
+        const contColors = ['#2b7a6b', '#8f3434', '#275c8f', '#3d6e47'];
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 5; c++) {
+            ctx.fillStyle = contColors[(r + c) % contColors.length];
+            ctx.fillRect(w * (0.54 + c * 0.048), waterY - h * (0.17 + r * 0.055), w * 0.044, h * 0.05);
+          }
+        }
+      } else {
+        // CADRU 2: Vedere laterală cargou cu heliport verde-galben pe punte și containere
+        const waterY = h * 0.75;
+
+        // Coca roșie inferioară
+        ctx.fillStyle = '#992e2e';
+        ctx.beginPath();
+        ctx.moveTo(w * 0.11, waterY - h * 0.04);
+        ctx.lineTo(w * 0.85, waterY - h * 0.13);
+        ctx.lineTo(w * 0.83, waterY - h * 0.05);
+        ctx.lineTo(w * 0.16, waterY + h * 0.09);
+        ctx.closePath();
+        ctx.fill();
+
+        // Coca neagră superioară
+        ctx.fillStyle = '#17202c';
+        ctx.beginPath();
+        ctx.moveTo(w * 0.10, waterY - h * 0.13);
+        ctx.lineTo(w * 0.86, waterY - h * 0.20);
+        ctx.lineTo(w * 0.85, waterY - h * 0.13);
+        ctx.lineTo(w * 0.11, waterY - h * 0.04);
+        ctx.closePath();
+        ctx.fill();
+
+        // Catarg prova (stânga)
+        ctx.strokeStyle = '#d3dde6';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.15, waterY - h * 0.13);
+        ctx.lineTo(w * 0.15, waterY - h * 0.32);
+        ctx.stroke();
+
+        // Heliport verde cu cerc galben pe punte
+        ctx.fillStyle = '#2d6a4f';
+        ctx.beginPath();
+        ctx.ellipse(w * 0.41, waterY - h * 0.155, w * 0.068, h * 0.023, -0.06, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Stive de containere
+        const colors = ['#8f3434', '#2b7a6b', '#275c8f', '#4b6584'];
+        for (let layer = 0; layer < 3; layer++) {
+          for (let col = 0; col < 6; col++) {
+            ctx.fillStyle = colors[(layer + col) % colors.length];
+            ctx.fillRect(
+              w * (0.48 + col * 0.043),
+              waterY - h * (0.19 + layer * 0.036),
+              w * 0.039,
+              h * 0.032
+            );
+          }
+        }
+
+        // Suprastructura și coșul DP în pupa (dreapta)
+        ctx.fillStyle = '#d3dde6';
+        ctx.fillRect(w * 0.72, waterY - h * 0.34, w * 0.11, h * 0.17);
+        ctx.fillStyle = '#2d6fa3';
+        ctx.fillRect(w * 0.785, waterY - h * 0.42, w * 0.038, h * 0.08);
+      }
+
+      // Marcaj HUD SLAX-CAM
+      ctx.fillStyle = 'rgba(4, 7, 13, 0.76)';
+      ctx.fillRect(10, 10, Math.min(225, w * 0.48), 26);
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(10, 10, Math.min(225, w * 0.48), 26);
+      ctx.fillStyle = '#67e8f9';
+      ctx.font = 'bold 11px "JetBrains Mono", monospace';
+      ctx.fillText(`SLAX-CAM // VAPOR DP #0${variant}`, 18, 27);
+    }
+
+    function openShipModal(variant) {
+      state.activeModalShipId = variant;
+      const modal = document.getElementById('ship-modal');
+      const titleEl = document.getElementById('ship-modal-title');
+      const descEl = document.getElementById('ship-modal-desc');
+
+      if (titleEl) {
+        titleEl.textContent = variant === 1
+          ? 'Cadru 01 — Vapor DP (Pupă & Coș „DP”)'
+          : 'Cadru 02 — Vapor DP (Tribord, Containere & Heliport)';
+      }
+      if (descEl) {
+        descEl.textContent = variant === 1
+          ? 'Cadru tactic de identificare: coș maritim albastru-alb cu marcajul DP.'
+          : 'Cadru tactic lateral: puntea de containere și heliportul verde de pe cargoul DP.';
+      }
+
+      if (modal) {
+        modal.classList.remove('hidden');
+        renderShipScene('ship-modal-canvas', variant);
+      }
+      playTone(720, 0.07, 'sine', 0.1);
+    }
+
+    function closeShipModal() {
+      state.activeModalShipId = null;
+      document.getElementById('ship-modal')?.classList.add('hidden');
+    }
+
+    /* =========================================================================
+       9. EVENIMENTE TASTATURĂ & REDIMENSIONARE
+       ========================================================================= */
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.activeModalShipId !== null) {
+        closeShipModal();
+        return;
+      }
+
+      if (state.stage === 'hack1') {
+        if (e.key.length === 1 && /^[a-zA-Z0-9]$/.test(e.key)) {
+          e.preventDefault();
+          handleRapidInputKey(e.key);
+        }
+      } else if (state.stage === 'hack2') {
+        const k = e.key.toLowerCase();
+        if (k === 'arrowup' || k === 'w') { e.preventDefault(); setSnakeDirection(0, -1); }
+        else if (k === 'arrowdown' || k === 's') { e.preventDefault(); setSnakeDirection(0, 1); }
+        else if (k === 'arrowleft' || k === 'a') { e.preventDefault(); setSnakeDirection(-1, 0); }
+        else if (k === 'arrowright' || k === 'd') { e.preventDefault(); setSnakeDirection(1, 0); }
+      } else if (state.stage === 'hack3') {
+        const k = e.key.toLowerCase();
+        if (k === '1' || k === '2' || k === '3' || k === '4') {
+          e.preventDefault();
+          selectFrequencyBand(Number(k) - 1);
+        } else if (k === 'arrowup' || k === 'w') {
+          e.preventDefault();
+          selectFrequencyBand((state.freqSelectedBand + 3) % 4);
+        } else if (k === 'arrowdown' || k === 's') {
+          e.preventDefault();
+          selectFrequencyBand((state.freqSelectedBand + 1) % 4);
+        } else if (k === 'arrowleft' || k === 'a') {
+          e.preventDefault();
+          const b = state.freqBands[state.freqSelectedBand];
+          if (b) nudgeFrequency(b.id, -b.step);
+        } else if (k === 'arrowright' || k === 'd') {
+          e.preventDefault();
+          const b = state.freqBands[state.freqSelectedBand];
+          if (b) nudgeFrequency(b.id, b.step);
+        }
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (state.stage === 'hack2') {
+        resizeSnakeCanvas();
+        drawSnakeFrame();
+      } else if (state.stage === 'granted') {
+        renderShipScene('ship-canvas-1', 1);
+        renderShipScene('ship-canvas-2', 2);
+        if (state.activeModalShipId !== null) {
+          renderShipScene('ship-modal-canvas', state.activeModalShipId);
+        }
+      }
+    });
+
+    // Inițializare inițială
+    renderTimer();
+    updateStepBadges('start');
+  </script>
+</body>
+</html>
