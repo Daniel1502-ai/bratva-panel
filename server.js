@@ -920,6 +920,7 @@ app.get('/amenzi',             (req, res) => res.sendFile('amenzi.html',        
 app.get('/service-amenzi',     (req, res) => res.sendFile('service-amenzi.html',   { root: 'public' }));
 app.get('/locatii',            (req, res) => res.sendFile('locatii.html',          { root: 'public' }));
 app.get('/hack',               (req, res) => res.sendFile('hack.html',              { root: 'public' }));
+app.get('/taskbenedeto',       (req, res) => res.sendFile('index.html',            { root: path.join(__dirname, 'taskbenedeto') }));
 
 // ── HACK LEADERBOARD API ──
 app.get('/hack-leaderboard', requireAuth, (req, res) => {
