@@ -417,7 +417,7 @@
     </div>
     <div class="page-actions">
       <button class="btn-secondary" id="addRowBtn" onclick="addRow()" style="display:none">✚ Adaugă membru</button>
-      <span class="save-status" id="saveStatus">Sincronizat</span>
+      <span id="discordSync" style="color:#afb6c5;font-size:12px" role="status">Discord · se verifică</span> <span class="save-status" id="saveStatus">Sincronizat</span>
       <button class="btn-save" id="saveBtn" onclick="save()">💾 Salvează</button>
     </div>
   </div>
@@ -426,7 +426,11 @@
     <div class="toolbar-note" id="memberCount">0 membri afișați</div>
   </div>
 
-  <div class="table-wrap">
+  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0;color:#a8afc1;font:14px system-ui">
+<input id="rosterSearch" type="search" aria-label="Caută în tabel" placeholder="Nume, grad sau CNP" oninput="filterRoster()" style="color:inherit;background:#14151b;border:1px solid #ffffff24;border-radius:8px;padding:10px 14px;max-width:100%">
+<select id="rosterSource" aria-label="Sursa datelor" onchange="filterRoster()" style="background:#14151b;color:inherit;padding:10px;border:1px solid #ffffff24;border-radius:8px"><option value="">Toți</option><option value="discord">Discord</option><option value="manual">Manual</option><option value="pending">Discord fără CNP</option></select>
+<span id="rosterTotals"></span></div>
+<div class="table-wrap">
     <table>
       <thead>
         <tr>
@@ -453,8 +457,13 @@
 
 <script>
 let user;
-const grades = ["Knyaz","Polkovnik","Shestyorka","Svyaznoi","Krysha"];
-const gradeOrder = ["KNYAZ","POLKOVNIK","SHESTYORKA","SVYAZNOI","KRYSHA"];
+let rosterVersion=''
+function showSync(res){
+  const el=document.getElementById('discordSync')
+  el.textContent=res.headers.get('X-Discord-Sync')==='ok'?'Discord · sincronizat':'Discord · ultima listă salvată'
+}
+const grades = ["Lider Sputnik","Knyaz","Polkovnik","Shestyorka","Svyaznoi","Krysha"];
+const gradeOrder = ["LIDER SPUTNIK","KNYAZ","POLKOVNIK","SHESTYORKA","SVYAZNOI","KRYSHA"];
 const INVOIRE_REFRESH_MS = 15000;
 const SPUTNIK_DRAFT_KEY = "bratva-panel-sputnik-draft-v1";
 let invoireRefreshTimer = null;
@@ -508,6 +517,7 @@ function clearSputnikDraft(){
 function saveSputnikDraft(){
   if(!isSputnikLeader() || !hasUnsavedSputnikChanges) return;
   const draft = {
+    rosterVersion,
     rows: collectData(),
     savedAt: Date.now()
   };
@@ -560,6 +570,7 @@ function collectData(){
     const invoireSpan = r.querySelector("[data-invoire]");
     if(inputs.length < 4 || selects.length < 3) return;
     data.push({
+      discordId: r.dataset.discordId || null,
       nume: inputs[0].value, cnp: inputs[1].value, telefon: inputs[2].value,
       grad: selects[0].value, task: selects[1].value, taskAvansari: inputs[3].value,
       invoire: invoireSpan ? invoireSpan.dataset.invoire : "Nu",
@@ -605,10 +616,17 @@ function setSputnikInvoireCell(cell, status){
 
 async function refreshSputnikInvoireStatuses(){
   const rows = Array.from(document.querySelectorAll("#tableBody tr"));
-  if(!rows.length) return;
+  if(!rows.length && !rosterVersion) return;
   const res = await fetch("/sputnik-all", { cache: "no-store" });
   if(!res.ok) return;
   const data = await res.json();
+  showSync(res)
+  const nextVersion=res.headers.get('X-Roster-Version')
+  if(nextVersion && rosterVersion && nextVersion!==rosterVersion){
+    if(hasUnsavedSputnikChanges)setSaveStatus('Lista s-a schimbat. Păstrează modificările înainte de reîncărcare.', 'is-error')
+    else if(!document.activeElement?.closest('#tableBody'))await load()
+    return
+  }
   const statusByCnp = new Map(
     data
       .filter(item => item && item.cnp)
@@ -635,6 +653,17 @@ function setupSputnikInvoireRefresh(){
   });
 }
 
+function filterRoster(){
+ const q=document.getElementById('rosterSearch').value.toLowerCase().trim()
+ const source=document.getElementById('rosterSource').value
+ for(const tr of document.querySelectorAll('#tableBody tr')){
+   const cell=i=>tr.cells[i]?.querySelector('input,select')?.value??tr.cells[i]?.textContent??''
+   const name=cell(1),cnp=cell(2),grad=tr.querySelector('.grade-select')?.value||tr.querySelector('.grade-text')?.textContent||''
+   const dc=!!tr.dataset.discordId
+   const show=!source||(source==='discord'&&dc)||(source==='manual'&&!dc&&name&&name!=='—')||(source==='pending'&&dc&&(!cnp||cnp==='—'))
+   tr.style.display=show&&[name,cnp,grad].join(' ').toLowerCase().includes(q)?'':'none'
+ }
+}
 function createRows(data=[]){
   const tbody = document.getElementById("tableBody");
   let html = "";
@@ -642,7 +671,10 @@ function createRows(data=[]){
 
   const filled = data.filter(d => d.nume && d.nume.trim() !== "");
   const empty  = data.filter(d => !d.nume || d.nume.trim() === "");
-  const sorted = [...sortByGrade(filled), ...empty];
+  const linked=filled.filter(d=>d.discordId)
+  const manual=filled.filter(d=>!d.discordId)
+  const sorted=[...sortByGrade(linked),...sortByGrade(manual),...empty]
+  document.getElementById('rosterTotals').textContent=linked.length+' Discord · '+manual.length+' manual · '+linked.filter(d=>!d.cnp).length+' fără CNP'
   if(isLeader && sorted.length === 0) sorted.push({});
 
   for(let i=0;i<sorted.length;i++){
@@ -653,12 +685,12 @@ function createRows(data=[]){
           <option ${val=="Da"?"selected":""}>Da</option>
           <option ${val=="Nu"?"selected":""}>Nu</option>
         </select>`;
-      html += `<tr>
-        <td class="row-num">${i+1}</td>
-        <td><input value="${d.nume||""}" placeholder="—"></td>
-        <td><input value="${d.cnp||""}" placeholder="—"></td>
+      html += `<tr data-discord-id="${d.discordId||''}">
+        <td class="row-num">${i+1}${d.nume?'<small style="display:block;font:10px system-ui;color:#98a5c9">'+(d.discordId?"Discord":"Manual")+" </small>":""}</td>
+        <td><input ${d.discordId?"readonly":""} value="${d.nume||""}" placeholder="—"></td>
+        <td><input ${d.discordId?"readonly":""} value="${d.cnp||""}" placeholder="—"></td>
         <td><input value="${d.telefon||""}" placeholder="—"></td>
-        <td><select class="grade-select">${grades.map(g=>`<option ${d.grad===g?"selected":""}>${g}</option>`).join("")}</select></td>
+        <td><select class="grade-select" ${d.discordId?"disabled":""}>${grades.map(g=>`<option ${d.grad===g?"selected":""}>${g}</option>`).join("")}</select></td>
         <td>${daNu(d.task)}</td>
         <td><input value="${d.taskAvansari||""}" placeholder="—"></td>
         <td><span class="danu-text ${d.invoire=="Da"?"is-da":"is-nu"}" data-invoire="${d.invoire||"Nu"}" data-invoire-cell>${d.invoire||"Nu"}</span></td>
@@ -668,8 +700,8 @@ function createRows(data=[]){
     } else {
       const sv = (v) => `<span class="cell-text ${v?"":"muted"}">${v||"—"}</span>`;
       const dn = (v) => `<span class="danu-text ${v=="Da"?"is-da":v=="Nu"?"is-nu":""}">${v||"—"}</span>`;
-      html += `<tr>
-        <td class="row-num">${i+1}</td>
+      html += `<tr data-discord-id="${d.discordId||''}">
+        <td class="row-num">${i+1}${d.nume?'<small style="display:block;font:10px system-ui;color:#98a5c9">'+(d.discordId?"Discord":"Manual")+" </small>":""}</td>
         <td>${sv(d.nume)}</td>
         <td>${sv(d.cnp)}</td>
         <td>${sv(d.telefon)}</td>
@@ -683,10 +715,11 @@ function createRows(data=[]){
     }
   }
   tbody.innerHTML = html;
+  filterRoster();
   tbody.querySelectorAll("tr").forEach((row, index) => {
     const td = document.createElement("td");
     td.style.textAlign = "center";
-    if(isLeader){
+    if(isLeader && !row.dataset.discordId){
       td.innerHTML = `<div class="action-cell"><button class="btn-delete" onclick="deleteRow(${index})">Șterge</button></div>`;
     } else {
       td.innerHTML = `<span style="color:var(--muted)">â€”</span>`;
@@ -711,8 +744,10 @@ function createRows(data=[]){
 async function load(){
   const res = await fetch("/sputnik-all");
   const data = await res.json();
+  rosterVersion=res.headers.get('X-Roster-Version')||''
+  showSync(res)
   const draft = isSputnikLeader() ? readSputnikDraft() : null;
-  if(draft && Array.isArray(draft.rows)){
+  if(draft && draft.rosterVersion===rosterVersion && Array.isArray(draft.rows)){
     createRows(draft.rows);
     hasUnsavedSputnikChanges = true;
     setSaveStatus("Draft local restaurat", "is-restored");
@@ -732,12 +767,18 @@ async function save(){
     (d.telefon && d.telefon.trim() !== "") ||
     (d.taskAvansari && d.taskAvansari.trim() !== "")
   );
-  const res = await fetch("/sputnik-all",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const res = await fetch("/sputnik-all",{method:"POST",headers:{"Content-Type":"application/json","X-Roster-Version":rosterVersion},body:JSON.stringify(payload)});
+  if(res.status===409){
+    setSaveStatus("Lista s-a schimbat. Copiază modificările și reîncarcă pagina.", "is-error")
+    showToast("Salvarea a fost oprită pentru a proteja datele noi.")
+    return
+  }
   if(!res.ok){
     setSaveStatus("Eroare la salvare", "is-error");
     showToast("Eroare la salvare");
     return;
   }
+  rosterVersion=res.headers.get("X-Roster-Version")||rosterVersion;
   clearTimeout(draftSaveTimer);
   hasUnsavedSputnikChanges = false;
   clearSputnikDraft();

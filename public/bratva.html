@@ -739,12 +739,16 @@
     <div class="page-sub">Evidența membrilor, gradelor și echipamentelor.</div>
   </div>
   <div class="page-header-actions">
-    <span class="save-status" id="saveStatus">Sincronizat</span>
+    <span id="discordSync" style="color:#afb6c5;font-size:12px" role="status">Discord · se verifică</span> <span class="save-status" id="saveStatus">Sincronizat</span>
     <button class="btn-save" id="saveBtn" onclick="save()">💾 Salvează</button>
   </div>
 </div>
 
 <!-- TABLE -->
+<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0;color:#a8afc1;font:14px system-ui">
+<input id="rosterSearch" type="search" aria-label="Caută în tabel" placeholder="Nume, grad sau CNP" oninput="filterRoster()" style="color:inherit;background:#14151b;border:1px solid #ffffff24;border-radius:8px;padding:10px 14px;max-width:100%">
+<select id="rosterSource" aria-label="Sursa datelor" onchange="filterRoster()" style="background:#14151b;color:inherit;padding:10px;border:1px solid #ffffff24;border-radius:8px"><option value="">Toți</option><option value="discord">Discord</option><option value="manual">Manual</option><option value="pending">Discord fără CNP</option></select>
+<span id="rosterTotals"></span></div>
 <div class="table-wrap">
   <table>
     <thead>
@@ -831,7 +835,12 @@ let user;
 let recuperariData = []; // Members moved to recuperare
 let retiredData = []; // Members moved to retired
 
-const grades = ["Pakhan","Spetsnaz","Sovetink","Brigadir","Obshchak","Vor v Zakone"];
+let rosterVersion=''
+function showSync(res){
+  const el=document.getElementById('discordSync')
+  el.textContent=res.headers.get('X-Discord-Sync')==='ok'?'Discord · sincronizat':'Discord · ultima listă salvată'
+}
+const grades = ["Pakhan","Spetsnaz","Sovetnik","Brigadir","Obshchak","Vor V Zakone"];
 const INVOIRE_REFRESH_MS = 15000;
 const BRATVA_DRAFT_KEY = "bratva-panel-bratva-draft-v1";
 let invoireRefreshTimer = null;
@@ -878,6 +887,7 @@ function clearBratvaDraft(){
 function saveBratvaDraft(){
   if(!isBratvaLeader() || !hasUnsavedBratvaChanges) return;
   const draft = {
+    rosterVersion,
     main: collectData(),
     recuperari: Array.isArray(recuperariData) ? recuperariData : [],
     retired: Array.isArray(retiredData) ? retiredData : [],
@@ -927,10 +937,17 @@ function setBratvaInvoireCell(cell, status){
 
 async function refreshBratvaInvoireStatuses(){
   const rows = Array.from(document.querySelectorAll("#tableBody tr"));
-  if(!rows.length) return;
+  if(!rows.length && !rosterVersion) return;
   const res = await fetch("/bratva", { cache: "no-store" });
   if(!res.ok) return;
   const data = await res.json();
+  showSync(res)
+  const nextVersion=res.headers.get('X-Roster-Version')
+  if(nextVersion && rosterVersion && nextVersion!==rosterVersion){
+    if(hasUnsavedBratvaChanges)setSaveStatus('Lista s-a schimbat. Păstrează modificările înainte de reîncărcare.', 'is-error')
+    else if(!document.activeElement?.closest('#tableBody'))await load()
+    return
+  }
   const statusByCnp = new Map(
     data
       .filter(item => item && item.cnp)
@@ -1083,6 +1100,17 @@ function renderRetired(){
   tbody.innerHTML = html;
 }
 
+function filterRoster(){
+ const q=document.getElementById('rosterSearch').value.toLowerCase().trim()
+ const source=document.getElementById('rosterSource').value
+ for(const tr of document.querySelectorAll('#tableBody tr')){
+   const cell=i=>tr.cells[i]?.querySelector('input,select')?.value??tr.cells[i]?.textContent??''
+   const name=cell(1),cnp=cell(2),grad=tr.querySelector('.grade-select')?.value||tr.querySelector('.grade-text')?.textContent||''
+   const dc=!!tr.dataset.discordId
+   const show=!source||(source==='discord'&&dc)||(source==='manual'&&!dc&&name&&name!=='—')||(source==='pending'&&dc&&(!cnp||cnp==='—'))
+   tr.style.display=show&&[name,cnp,grad].join(' ').toLowerCase().includes(q)?'':'none'
+ }
+}
 function createRows(data=[]){
   const tbody = document.getElementById("tableBody");
   let html = "";
@@ -1091,10 +1119,13 @@ function createRows(data=[]){
 
   const filled = data.filter(d => d.nume && d.nume.trim() !== "");
   const empty  = data.filter(d => !d.nume || d.nume.trim() === "");
-  const sorted = [...sortByGrade(filled), ...empty];
-  while(sorted.length < 35) sorted.push({});
+  const linked=filled.filter(d=>d.discordId)
+  const manual=filled.filter(d=>!d.discordId)
+  const sorted=[...sortByGrade(linked),...sortByGrade(manual),...empty]
+  document.getElementById('rosterTotals').textContent=linked.length+' Discord · '+manual.length+' manual · '+linked.filter(d=>!d.cnp).length+' fără CNP'
+  if(isLeader && !empty.length) sorted.push({});
 
-  for(let i=0;i<35;i++){
+  for(let i=0;i<sorted.length;i++){
     const d = sorted[i]||{};
 
     if(isLeader){
@@ -1104,16 +1135,16 @@ function createRows(data=[]){
           <span class="check-icon">${val?"✓":""}</span>
         </div>`;
       const taskVal = d.taskSaptamanal || "Nu";
-      html += `<tr>
-        <td class="row-num">${i+1}</td>
-        <td><input value="${d.nume||""}" placeholder="—"></td>
-        <td><input value="${d.cnp||""}" placeholder="—"></td>
+      html += `<tr data-discord-id="${d.discordId||''}">
+        <td class="row-num">${i+1}${d.nume?'<small style="display:block;font:10px system-ui;color:#98a5c9">'+(d.discordId?"Discord":"Manual")+" </small>":""}</td>
+        <td><input ${d.discordId?"readonly":""} value="${d.nume||""}" placeholder="—"></td>
+        <td><input ${d.discordId?"readonly":""} value="${d.cnp||""}" placeholder="—"></td>
         <td><input value="${d.telefon||""}" placeholder="—"></td>
         <td class="checkbox-cell">${makeCheck(d.masca)}</td>
         <td class="checkbox-cell">${makeCheck(d.bandana)}</td>
         <td class="checkbox-cell">${makeCheck(d.manusa)}</td>
         <td class="checkbox-cell">${makeCheck(d.sindicat)}</td>
-        <td><select class="grade-select">${grades.map(g=>`<option ${d.grad===g?"selected":""}>${g}</option>`).join("")}</select></td>
+        <td><select class="grade-select" ${d.discordId?"disabled":""}>${grades.map(g=>`<option ${d.grad===g?"selected":""}>${g}</option>`).join("")}</select></td>
         <td><select class="task-select ${taskVal==="Da"?"is-da":"is-nu"}"><option ${taskVal==="Nu"?"selected":""}>Nu</option><option ${taskVal==="Da"?"selected":""}>Da</option></select></td>
         <td class="checkbox-cell"><span class="cell-text ${d.invoire==="Da"?"":"muted"}" data-invoire-cell style="text-align:center;color:${d.invoire==="Da"?"var(--red-bright)":"var(--muted)"}">${d.invoire||"Nu"}</span></td>
         <td class="checkbox-cell" style="text-align:center">${d.amendaActiva?`<span title="Amendă activă" style="font-size:18px;cursor:pointer" onclick="location.href='/amenzi'">⚠️</span>`:`<span style="color:var(--muted)">—</span>`}</td>
@@ -1121,7 +1152,7 @@ function createRows(data=[]){
           <div class="action-cell">
             <button class="btn-recuperare" onclick="moveToRecuperare(${i})">↓ Recuperare</button>
             <button class="btn-recuperare" onclick="moveToRetired(${i})">↓ Retired</button>
-            <button class="btn-delete" onclick="deleteRow(${i})">Șterge</button>
+            <button class="btn-delete" ${d.discordId?"hidden disabled":""} onclick="deleteRow(${i})">Șterge</button>
           </div>
         </td>
       </tr>`;
@@ -1129,8 +1160,8 @@ function createRows(data=[]){
       const sc = (val) => `<div class="check-static ${val?"checked":""}">${val?"✓":""}</div>`;
       const sv = (v) => `<span class="cell-text ${v?"":"muted"}">${v||"—"}</span>`;
       const taskVal = d.taskSaptamanal || "Nu";
-      html += `<tr>
-        <td class="row-num">${i+1}</td>
+      html += `<tr data-discord-id="${d.discordId||''}">
+        <td class="row-num">${i+1}${d.nume?'<small style="display:block;font:10px system-ui;color:#98a5c9">'+(d.discordId?"Discord":"Manual")+" </small>":""}</td>
         <td>${sv(d.nume)}</td>
         <td>${sv(d.cnp)}</td>
         <td>${sv(d.telefon)}</td>
@@ -1148,6 +1179,7 @@ function createRows(data=[]){
   }
 
   tbody.innerHTML = html;
+  filterRoster();
 
   if(isLeader){
     document.querySelectorAll(".check-wrap input[type='checkbox']").forEach(cb=>{
@@ -1185,6 +1217,7 @@ function collectData(){
     const inputs = r.querySelectorAll("input:not([type='checkbox']), select");
     const checks = r.querySelectorAll("input[type='checkbox']");
     data.push({
+      discordId: r.dataset.discordId || null,
       nume: inputs[0].value,
       cnp: inputs[1].value,
       telefon: inputs[2].value,
@@ -1205,9 +1238,11 @@ async function load(){
   const serverRecuperari = data.filter(d => d.recuperare === 1 && d.nume && d.nume.trim() !== "");
   const serverRetired = data.filter(d => d.retired === 1 && d.nume && d.nume.trim() !== "");
   const serverMain = data.filter(d => !d.recuperare && !d.retired);
+  rosterVersion=res.headers.get('X-Roster-Version')||''
+  showSync(res)
   const draft = isBratvaLeader() ? readBratvaDraft() : null;
 
-  if(draft && Array.isArray(draft.main)){
+  if(draft && draft.rosterVersion===rosterVersion && Array.isArray(draft.main)){
     recuperariData = Array.isArray(draft.recuperari) ? draft.recuperari : serverRecuperari;
     retiredData = Array.isArray(draft.retired) ? draft.retired : serverRetired;
     createRows(draft.main);
@@ -1230,12 +1265,18 @@ async function save(){
   const recuperareFlagged = recuperariData.map(d => ({ ...d, recuperare: true }));
   const retiredFlagged = retiredData.map(d => ({ ...d, retired: true }));
   const allData = [...mainData, ...recuperareFlagged, ...retiredFlagged];
-  const res = await fetch("/bratva",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(allData)});
+  const res = await fetch("/bratva",{method:"POST",headers:{"Content-Type":"application/json","X-Roster-Version":rosterVersion},body:JSON.stringify(allData)});
+  if(res.status===409){
+    setSaveStatus("Lista s-a schimbat. Copiază modificările și reîncarcă pagina.", "is-error")
+    showToast("Salvarea a fost oprită pentru a proteja datele noi.")
+    return
+  }
   if(!res.ok){
     setSaveStatus("Eroare la salvare", "is-error");
     showToast("Eroare la salvare");
     return;
   }
+  rosterVersion=res.headers.get("X-Roster-Version")||rosterVersion;
   clearTimeout(draftSaveTimer);
   hasUnsavedBratvaChanges = false;
   clearBratvaDraft();
