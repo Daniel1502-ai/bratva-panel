@@ -115,6 +115,7 @@ function install(app,db,env=process.env){
    }
    db.prepare('DELETE FROM discord_claims WHERE discordId=?').run(p.discordId)
    db.prepare("INSERT INTO users(username,password,role,org,cnp,discordId) VALUES (?,'',?,?,?,?)").run('dc_'+p.discordId,p.role,p.org,cnp,p.discordId)
+   expires=0
    res.send('OK')
  })
  app.get('/me',(req,res)=>res.json(req.session.user||null))
@@ -145,20 +146,57 @@ function install(app,db,env=process.env){
    catch{console.error('Leader migration rolled back')}
  }
  const leader=(req,res,next)=>req.session.discordId && req.session.user?.role==='leader'?next():res.sendStatus(403)
- let list,expires=0
- app.get('/discord-directory',leader,wrap(async(req,res)=>{
-   const org=req.session.user.org
-   if(!list||Date.now()>expires){
+ const roster=require('./roster')(db)
+ let list,expires=0,inflight
+ async function refresh(){
+   if(inflight)return inflight
+   if(Date.now()<expires)return
+   inflight=(async()=>{
+     await resolveRoles()
+     if(!ranks.every(r=>valid(map[r])))throw Error('Missing Discord roles')
      let after='0',members=[]
      for(;;){
        const page=await discord('/guilds/'+guild+'/members?limit=1000&after='+after,{headers:{Authorization:'Bot '+bot}})
+       if(!Array.isArray(page)||page.some(m=>!valid(m.user?.id)||!Array.isArray(m.roles)))throw Error('Incomplete Discord page')
        members.push(...page.filter(m=>!m.pending&&!m.user.bot).map(m=>({id:m.user.id,name:m.nick||m.user.global_name||m.user.username,...access(m.roles,map)})))
        if(page.length<1000)break
+       if(page.at(-1).user.id===after)throw Error('Invalid Discord cursor')
        after=page.at(-1).user.id
      }
-     list=members.filter(m=>m.rank)
+     const next=members.filter(m=>m.rank)
+     roster.sync(next)
+     list=next
      expires=Date.now()+30000
+   })().catch(err=>{
+     console.warn('Roster refresh deferred:',err.message)
+     expires=Date.now()+15000
+     list=null
+   }).finally(()=>{inflight=null})
+   return inflight
+ }
+ app.use(async(req,res,next)=>{
+   const route=req.path.toLowerCase().replace(/\/$/,'')
+   if(!['GET','HEAD'].includes(req.method)&&/^\/sputnik(?:2|$|-data\/|-page\/)/.test(route))return res.status(409).send('Folosește tabelul unificat Sputnik.')
+   const org=route==='/bratva'?'bratva':route==='/sputnik-all'?'sputnik':null
+   if(!org)return next()
+   if(!req.session.discordId||!req.session.user)return res.sendStatus(403)
+   await refresh()
+   res.set('Cache-Control','no-store')
+   res.set('X-Discord-Sync',list?'ok':'cached')
+   if(req.method==='POST'){
+     if(req.session.user.role!=='leader'||req.session.user.org!==org)return res.sendStatus(403)
+     const revision=roster.save(org,req.body,req.get('X-Roster-Version'))
+     if(!revision)return res.status(409).send('Lista s-a schimbat. Reîncarcă pagina înainte de salvare.')
+     res.set('X-Roster-Version',revision)
+     return res.send('OK')
    }
+   res.set('X-Roster-Version',roster.revision(org))
+   next()
+ })
+ app.get('/discord-directory',leader,wrap(async(req,res)=>{
+   const org=req.session.user.org
+   await refresh()
+   if(!list)return res.sendStatus(503)
    const claims=db.prepare('SELECT * FROM discord_claims WHERE org=?').all(org)
    res.json(list.filter(m=>m.org===org).map(m=>({...m,cnp:lookup.get(m.id)?.cnp,claim:claims.find(r=>r.discordId===m.id)?.cnp})))
  }))
@@ -181,6 +219,7 @@ function install(app,db,env=process.env){
      else db.prepare("INSERT INTO users(username,password,role,org,cnp,discordId) VALUES (?,'','member',?,?,?)").run('dc_'+id,org,cnp,id)
    }
    db.prepare('DELETE FROM discord_claims WHERE discordId=?').run(id)
+   expires=0
    res.sendStatus(200)
  }))
 }
