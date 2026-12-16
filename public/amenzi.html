@@ -181,6 +181,12 @@ let user, members=[], currentFaction='bratva';
 async function init(){
   const r=await fetch("/me");
   user=await r.json();
+  currentFaction=user?.org||'bratva';
+  document.querySelectorAll('.faction-tab').forEach(el=>{
+    el.hidden=!el.getAttribute('onclick')?.includes(currentFaction);
+    el.style.display=el.hidden?'none':'';
+    el.classList.toggle('active',!el.hidden);
+  });
   if(!user){location.href="/login";return;}
   document.getElementById("navUsername").textContent=user.username;
   if(user.role?.toLowerCase()==="leader"){

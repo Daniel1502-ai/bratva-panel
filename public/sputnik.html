@@ -480,7 +480,7 @@ async function init(){
   user = await res.json();
   if(!user){ location.href="/login"; return; }
   document.getElementById("navUsername").textContent = user.username;
-  if(user.role && user.role.toLowerCase() === "leader"){
+  if(user.role && (user.role.toLowerCase() === "leader" && user.org==="sputnik")){
     document.getElementById("adminLink").style.display = "";
     document.getElementById("addRowBtn").style.display = "";
   }
@@ -489,7 +489,7 @@ async function init(){
 }
 
 function isSputnikLeader(){
-  return user && user.role === "leader";
+  return user && (user.role === "leader" && user.org==="sputnik");
 }
 
 function readSputnikDraft(){
@@ -638,7 +638,7 @@ function setupSputnikInvoireRefresh(){
 function createRows(data=[]){
   const tbody = document.getElementById("tableBody");
   let html = "";
-  const isLeader = user.role === "leader";
+  const isLeader = (user.role === "leader" && user.org==="sputnik");
 
   const filled = data.filter(d => d.nume && d.nume.trim() !== "");
   const empty  = data.filter(d => !d.nume || d.nume.trim() === "");
