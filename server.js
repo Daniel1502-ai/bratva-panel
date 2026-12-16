@@ -1,5 +1,5 @@
 const express = require("express");
-const cors = require("cors");
+
 const session = require("express-session");
 const Database = require("better-sqlite3");
 const bcrypt = require("bcrypt");
@@ -12,6 +12,7 @@ const dbPath =
     ? path.join(process.env.RAILWAY_VOLUME_MOUNT_PATH, "database.db")
     : path.join(__dirname, "database.db"));
 const db = new Database(dbPath);
+require('./backup')(db, dbPath, Database);
 
 function tableHasColumn(tableName, columnName) {
     return db.prepare(`PRAGMA table_info(${tableName})`).all().some((column) => column.name === columnName);
@@ -24,9 +25,10 @@ function ensureColumn(tableName, columnDefinition) {
 }
 
 // ── DISCORD WEBHOOK ──
-const DISCORD_WEBHOOK = "https://discord.com/api/webhooks/1503895904934035601/Qdu4p91CB4XpO4bE5a1QsxOtjClIpxY9OgnlGMicx6yvUlaF2Eo5o2oxDlLz0mLG_jkM";
+const DISCORD_WEBHOOK = process.env.DISCORD_WEBHOOK;
 
 async function notifyDiscord(embed){
+  if(!DISCORD_WEBHOOK)return;
   try {
     await fetch(DISCORD_WEBHOOK, {
       method: "POST",
@@ -41,12 +43,18 @@ async function notifyDiscord(embed){
 db.pragma("journal_mode = WAL");
 
 app.use(express.json());
+app.get("/bratva-login.zip", (req,res)=>res.sendStatus(404));
 app.use(express.static("public"));
-app.use(cors());
+app.set("trust proxy",1);
+if((process.env.SESSION_SECRET||'').length<32) throw Error('SESSION_SECRET prea scurt');
+app.use((req,res,next)=>{
+ if(!['GET','HEAD'].includes(req.method) && req.headers.origin!==process.env.APP_URL)return res.sendStatus(403);
+ next()
+});
 app.use(session({
-    secret: "bratva_secret",
-    resave: true,
-    saveUninitialized: true
+    secret: process.env.SESSION_SECRET,
+    resave:false, saveUninitialized:false,
+    cookie:{secure:true,httpOnly:true,sameSite:'lax',maxAge:28800000}
 }));
 
 // ---------- DB ----------
@@ -173,6 +181,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS amenzi (
 )`);
 
 // ---------- AUTO-EXPIRY ----------
+ensureColumn('tasks',"org TEXT DEFAULT 'bratva'")
+db.exec("UPDATE tasks SET org='sputnik' WHERE faction='sputnik' AND org='bratva'")
 function checkExpiredTasks() {
     const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
     const expiredTasks = db.prepare(
@@ -189,9 +199,9 @@ function checkExpiredTasks() {
         updateTask.run(task.id);
         if (task.assignedTo && task.assignedTo !== 'all') {
             const u = getUserByName.get(task.assignedTo);
-            if (u) insertNotif.run(u.id, task.id, `⏰ Taskul "${task.title}" a expirat!`, u.org || 'bratva');
+            if (u && u.org===task.org) insertNotif.run(u.id, task.id, `⏰ Taskul "${task.title}" a expirat!`, u.org || 'bratva');
         } else {
-            const users = db.prepare(`SELECT id,COALESCE(org,'bratva') as org FROM users`).all();
+            const users = db.prepare(`SELECT id,COALESCE(org,'bratva') as org FROM users WHERE org=?`).all(task.org);
             for (const u of users) {
                 insertNotif.run(u.id, task.id, `⏰ Taskul "${task.title}" a expirat!`, u.org || 'bratva');
             }
@@ -226,28 +236,34 @@ function isLeaderUser(user) {
     return !!user && String(user.role || '').toLowerCase() === 'leader';
 }
 
+ensureColumn('users','discordId TEXT')
+require('./discord').install(app,db)
+app.use((req,res,next)=>{
+ const u=req.session.user
+ if(!u)return next()
+ if(u.org==='service' && !/^\/(service|notifications|invoiri|amenzi-data|admin|tasks|my-member-name|members|bratva-members)/i.test(req.path))return res.sendStatus(403)
+ if(u.org!=='service' && /^\/(service|admin\/users\/)/i.test(req.path))return res.sendStatus(403)
+ next()
+})
 app.post("/login", async (req, res) => {
     const { username, password, org } = req.body;
     const user = db.prepare("SELECT * FROM users WHERE username=?").get(username);
-    if (!user) return res.status(401).send("User invalid");
+    if (!user || user.org!=='service'||org!=='service'||user.discordId) return res.status(401).send("User invalid");
     const ok = await bcrypt.compare(password, user.password);
     if (!ok) return res.status(401).send("Parolă greșită");
-    const userOrg = (user.org || 'bratva').toLowerCase();
-    if (org && username !== 'admin') {
-        if (userOrg !== org.toLowerCase()) return res.status(403).send("Cont nepermis pentru această secțiune");
-    }
-    if (username === 'admin' && org) user.org = org.toLowerCase();
-    else user.org = userOrg;
-    req.session.user = user;
-    res.send("OK");
+    delete user.password;
+    req.session.regenerate(err=>{
+      if(err)return res.sendStatus(500)
+      req.session.user=user
+      res.send("OK")
+    })
+    return;
 });
-
-app.get("/me", (req, res) => { res.json(req.session.user || null); });
-app.post("/logout", (req, res) => { req.session.destroy(); res.send("OK"); });
 
 app.post("/register", async (req, res) => {
     const { username, password, cnp, org } = req.body;
     const orgVal = (org || 'bratva').toLowerCase() === 'service' ? 'service' : 'bratva';
+    if(orgVal!=='service')return res.sendStatus(403);
     if (!username || !password) return res.status(400).send("Date incomplete");
     if (password.length < 6) return res.status(400).send("Parola prea scurta");
     if (!cnp || cnp.trim() === '') return res.status(400).send("CNP-ul este obligatoriu");
@@ -375,7 +391,7 @@ app.get("/service-members", requireAuth, (req, res) => {
 
 // ---------- TASKS ----------
 app.get("/tasks", requireAuth, (req, res) => {
-    res.json(db.prepare("SELECT * FROM tasks ORDER BY createdAt DESC").all());
+    res.json(db.prepare("SELECT * FROM tasks WHERE org=? ORDER BY createdAt DESC").all(req.session.user.org));
 });
 
 app.get("/my-member-name", requireAuth, (req, res) => {
@@ -421,8 +437,8 @@ app.post("/tasks", requireRole("leader"), (req, res) => {
     if (deadline && deadline.trim() !== '') deadlineVal = deadline.replace('T', ' ') + ':00';
 
     const result = db.prepare(
-        `INSERT INTO tasks (title,description,priority,assignedTo,faction,status,deadline,createdAt) VALUES (?,?,?,?,?,'activ',?,?)`
-    ).run(title, description || "", priority || "normal", assignedTo || "all", faction || "all", deadlineVal, now);
+        `INSERT INTO tasks (title,description,priority,assignedTo,faction,status,deadline,createdAt,org) VALUES (?,?,?,?,?,'activ',?,?,?)`
+    ).run(title, description || "", priority || "normal", assignedTo || "all", req.session.user.org, deadlineVal, now, req.session.user.org);
 
     const taskId = result.lastInsertRowid;
     const assigned = assignedTo || 'all';
@@ -430,7 +446,7 @@ app.post("/tasks", requireRole("leader"), (req, res) => {
     const insertNotif = db.prepare(`INSERT INTO notifications (userId,taskId,message,org) VALUES (?,?,?,?)`);
 
     if (assigned !== 'all') {
-        const u = db.prepare(`SELECT id FROM users WHERE username=?`).get(assigned);
+        const u = db.prepare(`SELECT id FROM users WHERE username=? AND org=?`).get(assigned,userOrg);
         if (u) insertNotif.run(u.id, taskId, `📋 Ai primit un task nou: "${title}"`, userOrg);
     } else {
         const users = db.prepare(`SELECT id FROM users WHERE COALESCE(org,'bratva')=?`).all(userOrg);
@@ -460,14 +476,14 @@ app.post("/tasks", requireRole("leader"), (req, res) => {
     res.json({ id: taskId });
 });
 
-app.patch("/tasks/:id", requireAuth, (req, res) => {
+app.patch("/tasks/:id", requireRole("leader"), (req, res) => {
     const { status } = req.body;
-    db.prepare("UPDATE tasks SET status=? WHERE id=?").run(status, req.params.id);
+    db.prepare("UPDATE tasks SET status=? WHERE id=? AND org=?").run(status, req.params.id,req.session.user.org);
     res.send("OK");
 });
 
 app.delete("/tasks/:id", requireRole("leader"), (req, res) => {
-    db.prepare("DELETE FROM tasks WHERE id=?").run(req.params.id);
+    db.prepare("DELETE FROM tasks WHERE id=? AND org=?").run(req.params.id,req.session.user.org);
     res.send("OK");
 });
 
@@ -490,7 +506,7 @@ app.get("/amenzi-data/my", requireAuth, (req, res) => {
 });
 
 app.get("/amenzi-data/:id", requireAuth, (req, res) => {
-    const row = db.prepare(`SELECT * FROM amenzi WHERE id=?`).get(req.params.id);
+    const row = db.prepare(`SELECT * FROM amenzi WHERE id=? AND org=?`).get(req.params.id,req.session.user.org);
     if (!row) return res.status(404).send("Inexistent");
     res.json(row);
 });
@@ -499,7 +515,10 @@ app.post("/amenzi-data", requireRole("leader"), (req, res) => {
     const { cnp, nume, suma, motiv, termen, faction } = req.body;
     if (!cnp || !nume || !suma || !motiv || !termen) return res.status(400).send("Date incomplete");
     const userOrg = (req.session.user.org || 'bratva').toLowerCase();
-    const factionVal = faction || userOrg;
+    const factionVal = userOrg;
+    if(faction && faction!==userOrg)return res.sendStatus(403);
+    const tables=userOrg==='sputnik'?getSputnikPages().map(sputnikTable):[userOrg]
+    if(!tables.some(t=>db.prepare("SELECT 1 FROM "+t+" WHERE cnp=?").get(cnp)))return res.sendStatus(403);
     const postedBy = req.session.user.username;
     const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
 
@@ -510,7 +529,7 @@ app.post("/amenzi-data", requireRole("leader"), (req, res) => {
     const amendaId = result.lastInsertRowid;
 
     // Notify the member
-    const u = db.prepare(`SELECT id FROM users WHERE cnp=?`).get(cnp);
+    const u = db.prepare(`SELECT id FROM users WHERE cnp=? AND org=?`).get(cnp,userOrg);
     if (u) {
         db.prepare(`INSERT INTO notifications (userId,amendaId,message,org) VALUES (?,?,?,?)`)
           .run(u.id, amendaId, `⚠️ Ai primit o amendă nouă!`, userOrg);
@@ -538,12 +557,12 @@ app.post("/amenzi-data", requireRole("leader"), (req, res) => {
 });
 
 app.patch("/amenzi-data/:id/platita", requireRole("leader"), (req, res) => {
-    db.prepare(`UPDATE amenzi SET status='platita' WHERE id=?`).run(req.params.id);
+    db.prepare(`UPDATE amenzi SET status='platita' WHERE id=? AND org=?`).run(req.params.id,req.session.user.org);
     res.send("OK");
 });
 
 app.delete("/amenzi-data/:id", requireRole("leader"), (req, res) => {
-    db.prepare(`DELETE FROM amenzi WHERE id=?`).run(req.params.id);
+    db.prepare(`DELETE FROM amenzi WHERE id=? AND org=?`).run(req.params.id,req.session.user.org);
     res.send("OK");
 });
 
@@ -582,13 +601,13 @@ app.patch("/admin/users/:id/role", requireRole("leader"), (req, res) => {
     const { role } = req.body;
     if (!["leader", "member"].includes((role || "").toLowerCase())) return res.status(400).send("Rol invalid");
     if (parseInt(req.params.id) === req.session.user.id) return res.status(403).send("Nu îți poți schimba propriul rol");
-    db.prepare("UPDATE users SET role=? WHERE id=?").run(role.toLowerCase(), req.params.id);
+    db.prepare("UPDATE users SET role=? WHERE id=? AND org='service'").run(role.toLowerCase(), req.params.id);
     res.send("OK");
 });
 
 app.delete("/admin/users/:id", requireRole("leader"), (req, res) => {
     if (parseInt(req.params.id) === req.session.user.id) return res.status(403).send("Nu te poți șterge pe tine însuți");
-    db.prepare("DELETE FROM users WHERE id=?").run(req.params.id);
+    db.prepare("DELETE FROM users WHERE id=? AND org='service'").run(req.params.id);
     res.send("OK");
 });
 
@@ -714,7 +733,7 @@ app.post("/invoiri", requireAuth, async (req, res) => {
     ).run(u.id, u.username, u.cnp || '', nume, startDate, startTime, startTime, durataZileValue, endDate, endTime, (motiv || '').trim(), userOrg);
 
     const leaders = db.prepare(
-        `SELECT id FROM users WHERE LOWER(role)='leader' AND (COALESCE(org,'bratva')=? OR username='admin')`
+        `SELECT id FROM users WHERE LOWER(role)='leader' AND (COALESCE(org,'bratva')=?)`
     ).all(userOrg);
     const insertNotif = db.prepare(`INSERT INTO notifications (userId,taskId,message,org) VALUES (?,?,?,?)`);
     for (const l of leaders) {
@@ -726,7 +745,7 @@ app.post("/invoiri", requireAuth, async (req, res) => {
 
 app.delete("/invoiri/:id", requireAuth, (req, res) => {
     const u = req.session.user;
-    const row = db.prepare(`SELECT * FROM invoiri WHERE id=?`).get(req.params.id);
+    const row = db.prepare(`SELECT * FROM invoiri WHERE id=? AND org=?`).get(req.params.id,req.session.user.org);
     if (!row) return res.status(404).send("Inexistent");
     if (row.userId !== u.id && u.role.toLowerCase() !== 'leader') return res.status(403).send("Interzis");
     db.prepare(`DELETE FROM invoiri WHERE id=?`).run(req.params.id);
@@ -891,16 +910,6 @@ app.get('/sputnik-panel/:n', requireAuth, (req, res) => {
 });
 
 // ---------- SETUP ADMIN ----------
-app.get("/setup-admin-x9k2", async (req, res) => {
-    const existing = db.prepare("SELECT id FROM users WHERE username='admin'").get();
-    if (existing) return res.send("Admin deja există!");
-    const hash = await bcrypt.hash("Parola123", 10);
-    db.prepare("INSERT INTO users (username,password,role,cnp,org) VALUES (?,?,?,?,?)")
-      .run("admin", hash, "leader", "000", "bratva");
-    res.send("✓ Admin creat cu succes!");
-});
-
-// ── CLEAN URLs ──
 app.get('/login',              (req, res) => res.sendFile('bratva-login.html',     { root: 'public' }));
 app.get('/service-login',      (req, res) => res.sendFile('service-login.html',    { root: 'public' }));
 app.get('/dashboard',          (req, res) => res.sendFile('dashboard.html',        { root: 'public' }));

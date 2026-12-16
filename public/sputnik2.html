@@ -392,7 +392,7 @@ async function init(){
   user = await res.json();
   if(!user){ location.href="/login"; return; }
   document.getElementById("navUsername").textContent = user.username;
-  if(user.role && user.role.toLowerCase() === "leader"){
+  if(user.role && (user.role.toLowerCase() === "leader" && user.org==="sputnik")){
     document.getElementById("adminLink").style.display = "";
     document.getElementById("createPageBar").style.display = "";
   }
@@ -416,7 +416,7 @@ async function loadPageTabs(){
     a.textContent = `⚡ ${p.title} (${start}–${end})`;
     container.appendChild(a);
   });
-  if(user && user.role === "leader"){
+  if(user && (user.role === "leader" && user.org==="sputnik")){
     const pages2 = await (await fetch("/sputnik-pages")).json();
     pages2.filter(p=>p.page_num > 2).forEach(p => {
       const delBtn = document.createElement("button");
@@ -482,7 +482,7 @@ function collectData(){
 function createRows(data=[]){
   const tbody = document.getElementById("tableBody");
   let html = "";
-  const isLeader = user.role === "leader";
+  const isLeader = (user.role === "leader" && user.org==="sputnik");
 
   const filled = data.filter(d => d.nume && d.nume.trim() !== "");
   const empty  = data.filter(d => !d.nume || d.nume.trim() === "");

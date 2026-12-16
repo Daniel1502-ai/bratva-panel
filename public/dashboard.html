@@ -403,7 +403,7 @@
     background: var(--border);
   }
 </style>
-</head>
+<style>.hero-title{font-family:Georgia,serif!important;letter-spacing:-.04em!important;text-transform:none!important}.card,.stat-card{border-radius:16px!important;background:#191a20!important}.hero-label{color:#ff776c!important}</style></head>
 <body>
 
 <!-- SIDEBAR -->
@@ -542,8 +542,11 @@ async function init(){
   const user = await res.json();
   if(!user) { location.href="/login"; return; }
 
-  document.getElementById("navUsername").textContent = user.username;
-  document.getElementById("statRole").textContent = user.role === "leader" ? "LEADER" : "MEMBER";
+  document.getElementById("navUsername").textContent = user.displayName || user.username;
+  document.querySelector('.hero-title').textContent = user.org==='sputnik'?'Sputnik':'Bratva';
+  document.querySelector('.hero-label').textContent = user.rank || 'Panel';
+
+  document.getElementById("statRole").textContent = user.role === "leader" ? "Lider" : "Membru";
 
   // Show admin links only for leaders
   if(user.role && user.role.toLowerCase() === "leader"){
