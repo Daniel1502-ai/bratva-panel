@@ -1,5 +1,11 @@
 const {randomBytes}=require('node:crypto')
-const ranks=['Pakhan','Spetsnaz','Sovetnik','Brigadir','Obshchak','Vor V Zakone','Lider Sputnik','Krysha','Svyaznoi','Shestyorka','Polkovnik','Knyaz']
+const ranks=['Pakhan','Spetsnaz','Sovetnik','Brigadir','Obshchak','Vor V Zakone','Lider Sputnik','Knyaz','Polkovnik','Shestyorka','Svyaznoi','Krysha']
+const serverNames={
+ 'Spetsnaz':'Spetsnaz CO-LIDER',
+ 'Sovetnik':'Sovetnik - COORDONATORI',
+ 'Vor V Zakone':'Vor v Zakone - INSIGNA',
+ 'Knyaz':'Knyaz - COORDONATOR SPUTNIK'
+}
 function access(ids,map){
   const found=ranks.filter(name=>map[name] && ids.includes(map[name]))
   const leaders=found.filter(name=>['Pakhan','Spetsnaz','Lider Sputnik'].includes(name))
@@ -25,7 +31,7 @@ function install(app,db,env=process.env){
    const roles=await discord('/guilds/'+guild+'/roles',{headers:{Authorization:'Bot '+bot}})
    for(const rank of ranks){
      if(valid(map[rank]))continue
-     const hits=roles.filter(r=>!r.managed && normalize(r.name)===normalize(rank))
+     const hits=roles.filter(r=>!r.managed && [rank,serverNames[rank]].filter(Boolean).some(name=>normalize(r.name)===normalize(name)))
      if(hits.length!==1 || !valid(hits[0].id) || Object.values(map).includes(hits[0].id)){
        console.warn('Unresolved Discord rank:',rank)
        continue
