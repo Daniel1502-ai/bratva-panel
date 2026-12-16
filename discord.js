@@ -119,6 +119,31 @@ function install(app,db,env=process.env){
  })
  app.get('/me',(req,res)=>res.json(req.session.user||null))
  db.exec('CREATE TABLE IF NOT EXISTS discord_claims(discordId TEXT PRIMARY KEY,cnp TEXT,org TEXT)')
+ // Bootstrap an existing leader only for an operator-verified, pending claim.
+ // The approval is private to the deployment and cannot be reused.
+ if(env.APPROVED_LEADER_CLAIM){
+   db.exec('CREATE TABLE IF NOT EXISTS discord_migrations(discordId TEXT PRIMARY KEY, appliedAt TEXT DEFAULT CURRENT_TIMESTAMP)')
+   const [id,cnp,org,extra]=env.APPROVED_LEADER_CLAIM.split(':')
+   const migrate=db.transaction(()=>{
+     if(!valid(id)||! /^[1-9]\d{0,11}$/.test(cnp)||!['bratva','sputnik'].includes(org)||extra!==undefined)return 'invalid configuration'
+     if(db.prepare('SELECT 1 FROM discord_migrations WHERE discordId=?').get(id))return 'already completed'
+     if(lookup.get(id))return 'Discord ID already linked'
+     if(!db.prepare('SELECT 1 FROM discord_claims WHERE discordId=? AND cnp=? AND org=?').get(id,cnp,org))return 'no matching pending request'
+     const rows=db.prepare("SELECT id,org,discordId FROM users WHERE ltrim(trim(cnp),'0')=?").all(cnp)
+     if(rows.length>1||rows[0]?.discordId||rows[0]?.org==='service')return 'conflict with existing account'
+     const tables=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().filter(t=>/^(bratva|sputnik\d*|service)$/.test(t.name))
+     const groups=new Set(tables.filter(t=>db.prepare("SELECT 1 FROM "+t.name+" WHERE ltrim(trim(cnp),'0')=?").get(cnp)).map(t=>t.name.replace(/\d+$/,'')))
+     if(rows.length ? (rows[0].org||'bratva')!==org : !groups.has(org))return 'organization mismatch'
+     if(rows.length)db.prepare("UPDATE users SET discordId=? WHERE id=? AND discordId IS NULL").run(id,rows[0].id)
+     else db.prepare("INSERT INTO users(username,password,role,org,cnp,discordId) VALUES (?,'','member',?,?,?)").run('dc_'+id,org,cnp,id)
+     if(!lookup.get(id))throw Error('Link verification failed')
+     db.prepare('DELETE FROM discord_claims WHERE discordId=?').run(id)
+     db.prepare('INSERT INTO discord_migrations(discordId) VALUES (?)').run(id)
+     return rows.length?'linked existing account':'linked existing roster entry'
+   })
+   try{console.log('Verified leader migration:',migrate.immediate())}
+   catch{console.error('Leader migration rolled back')}
+ }
  const leader=(req,res,next)=>req.session.discordId && req.session.user?.role==='leader'?next():res.sendStatus(403)
  let list,expires=0
  app.get('/discord-directory',leader,wrap(async(req,res)=>{
