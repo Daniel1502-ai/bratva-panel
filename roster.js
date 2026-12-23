@@ -1,3 +1,4 @@
+const {applyContact}=require('./sputnik-contacts')
 const {createHash}=require('node:crypto')
 const common=['nume','cnp','telefon','grad','discordId']
 const fields={
@@ -94,6 +95,9 @@ module.exports=function createRoster(db){
         if(org==='bratva')row.taskSaptamanal=prior.task||'Nu'
         else row.task=prior.taskSaptamanal||'Nu'
       }
+      if(org==='bratva'&&h.last==='sputnik'&&h.sputnikContact&&h.sputnikContact.phone===prior.telefon)
+        row.telefon=h.bratva?.telefon||''
+      applyContact(m,h,row)
       h[org]=row;h.last=org;history.set(id,h)
       result[org].push(row)
     }

@@ -198,6 +198,7 @@ function install(app,db,env=process.env){
    const hidden=new Set(db.prepare('SELECT discordId FROM sputnik_hidden').all().map(r=>r.discordId))
    return members.filter(m=>m.rosterOrg && !(m.rosterOrg==='sputnik'&&hidden.has(m.id)))
  }
+ const readContacts=require('./sputnik-contacts').createReader({guild,bot,discord,channelId:env.DISCORD_MEMBERS_CHANNEL_ID})
  let list,expires=0,inflight
  async function refresh(){
    if(inflight)return inflight
@@ -215,6 +216,11 @@ function install(app,db,env=process.env){
        after=page.at(-1).user.id
      }
      const next=members.filter(m=>m.rank)
+     const contacts=await readContacts(visible(next))
+     for(const m of next){
+       const contact=contacts.get(m.id)
+       if(contact)Object.defineProperty(m,'contact',{value:contact})
+     }
      roster.sync(visible(next),members.length>0)
      for(const m of next)db.prepare('UPDATE discord_claims SET org=? WHERE discordId=? AND org<>?').run(m.org,m.id,m.org)
      list=next
