@@ -692,6 +692,9 @@
     z-index: 999;
   }
   .toast.show { transform: translateY(0); opacity: 1; }
+#bratvaPages:not([hidden]){display:flex;align-items:center;gap:12px;margin-left:auto}
+#bratvaPages button{background:#24151a;color:#ff7883;border:1px solid #ff344940;border-radius:7px;cursor:pointer;width:34px;height:34px;font-size:21px}
+#bratvaPages button:disabled{opacity:.35;cursor:default}
 </style>
 
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/bratva-lion.png"><link rel="stylesheet" href="/bratva-theme.css">
@@ -751,7 +754,12 @@
 <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0;color:#a8afc1;font:14px system-ui">
 <input id="rosterSearch" type="search" aria-label="Caută în tabel" placeholder="Nume, grad sau CNP" oninput="filterRoster()" style="color:inherit;background:#14151b;border:1px solid #ffffff24;border-radius:8px;padding:10px 14px;max-width:100%">
 <select id="rosterSource" aria-label="Sursa datelor" onchange="filterRoster()" style="background:#14151b;color:inherit;padding:10px;border:1px solid #ffffff24;border-radius:8px"><option value="">Toți</option><option value="discord">Discord</option><option value="manual">Manual</option><option value="pending">Discord fără CNP</option></select>
-<span id="rosterTotals"></span></div>
+<span id="rosterTotals"></span>
+<nav id="bratvaPages" aria-label="Pagini Bratva" hidden>
+<button type="button" id="prevBratva" onclick="filterRoster(bratvaPage-1)" aria-label="Pagina anterioară">‹</button>
+<span id="bratvaRange" aria-live="polite"></span>
+<button type="button" id="nextBratva" onclick="filterRoster(bratvaPage+1)" aria-label="Pagina următoare">›</button>
+</nav></div>
 <div class="table-wrap">
   <table>
     <thead>
@@ -1103,7 +1111,10 @@ function renderRetired(){
   tbody.innerHTML = html;
 }
 
-function filterRoster(){
+const BRATVA_SLOTS=35
+let bratvaPage=0
+function filterRoster(page=0){
+ const matches=[]
  const q=document.getElementById('rosterSearch').value.toLowerCase().trim()
  const source=document.getElementById('rosterSource').value
  for(const tr of document.querySelectorAll('#tableBody tr')){
@@ -1111,8 +1122,18 @@ function filterRoster(){
    const name=cell(1),cnp=cell(2),grad=tr.querySelector('.grade-select')?.value||tr.querySelector('.grade-text')?.textContent||''
    const dc=!!tr.dataset.discordId
    const show=!source||(source==='discord'&&dc)||(source==='manual'&&!dc&&name&&name!=='—')||(source==='pending'&&dc&&(!cnp||cnp==='—'))
-   tr.style.display=show&&[name,cnp,grad].join(' ').toLowerCase().includes(q)?'':'none'
+   tr.style.display='none'
+   if(matches.length>=BRATVA_SLOTS&&!dc&&(!name||name==='—')&&!cnp)continue
+   if(show&&[name,cnp,grad].join(' ').toLowerCase().includes(q))matches.push(tr)
  }
+ const last=Math.max(0,Math.ceil(matches.length/BRATVA_SLOTS)-1)
+ bratvaPage=Math.max(0,Math.min(last,page))
+ const start=bratvaPage*BRATVA_SLOTS
+ matches.slice(start,start+BRATVA_SLOTS).forEach(tr=>tr.style.display='')
+ document.getElementById('bratvaPages').hidden=!last
+ document.getElementById('prevBratva').disabled=bratvaPage===0
+ document.getElementById('nextBratva').disabled=bratvaPage===last
+ document.getElementById('bratvaRange').textContent='Pagina '+(bratvaPage+1)+' din '+(last+1)
 }
 function createRows(data=[]){
   const tbody = document.getElementById("tableBody");
@@ -1125,8 +1146,9 @@ function createRows(data=[]){
   const linked=filled.filter(d=>d.discordId)
   const manual=filled.filter(d=>!d.discordId)
   const sorted=[...sortByGrade(linked),...sortByGrade(manual),...empty]
+  
   document.getElementById('rosterTotals').textContent=linked.length+' Discord · '+manual.length+' manual · '+linked.filter(d=>!d.cnp).length+' fără CNP'
-  if(isLeader && !empty.length) sorted.push({});
+  if(isLeader && sorted.length===filled.length && filled.length<BRATVA_SLOTS) sorted.push({});
 
   for(let i=0;i<sorted.length;i++){
     const d = sorted[i]||{};
@@ -1182,7 +1204,7 @@ function createRows(data=[]){
   }
 
   tbody.innerHTML = html;
-  filterRoster();
+  filterRoster(bratvaPage);
 
   if(isLeader){
     document.querySelectorAll(".check-wrap input[type='checkbox']").forEach(cb=>{
