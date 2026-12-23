@@ -488,8 +488,18 @@ app.delete("/tasks/:id", requireRole("leader"), (req, res) => {
 });
 
 // ---------- AMENZI ----------
-app.get("/amenzi-data", requireAuth, (req, res) => {
-    const userOrg = (req.session.user.org || 'bratva').toLowerCase();
+function fineScope(req,res,next){
+    const u=req.session.user
+    const target=(req.method==='POST'?req.body?.faction:req.query.faction)??u.org
+    const service=u.org==='service'
+    if(service?target!=='service':!['bratva','sputnik'].includes(target))return res.sendStatus(403)
+    const manage=service?u.role==='leader':target==='sputnik'?u.editSputnik===true:u.manage?.includes('bratva')
+    if(!manage && (req.method!=='GET'||target!==u.org))return res.sendStatus(403)
+    req.fineOrg=target
+    next()
+}
+app.get("/amenzi-data", requireAuth, fineScope, (req, res) => {
+    const userOrg = req.fineOrg;
     const { faction } = req.query;
     let query = `SELECT * FROM amenzi WHERE org=?`;
     const params = [userOrg];
@@ -511,14 +521,13 @@ app.get("/amenzi-data/:id", requireAuth, (req, res) => {
     res.json(row);
 });
 
-app.post("/amenzi-data", requireRole("leader"), (req, res) => {
+app.post("/amenzi-data", requireAuth, fineScope, (req, res) => {
     const { cnp, nume, suma, motiv, termen, faction } = req.body;
     if (!cnp || !nume || !suma || !motiv || !termen) return res.status(400).send("Date incomplete");
-    const userOrg = (req.session.user.org || 'bratva').toLowerCase();
+    const userOrg = req.fineOrg;
     const factionVal = userOrg;
-    if(faction && faction!==userOrg)return res.sendStatus(403);
     const tables=userOrg==='sputnik'?getSputnikPages().map(sputnikTable):[userOrg]
-    if(!tables.some(t=>db.prepare("SELECT 1 FROM "+t+" WHERE cnp=?").get(cnp)))return res.sendStatus(403);
+    if(!tables.some(t=>db.prepare("SELECT 1 FROM "+t+" WHERE cnp=? AND trim(nume)=?").get(cnp,nume)))return res.sendStatus(403);
     const postedBy = req.session.user.username;
     const now = new Date().toISOString().replace('T', ' ').substring(0, 19);
 
@@ -556,13 +565,13 @@ app.post("/amenzi-data", requireRole("leader"), (req, res) => {
     res.json({ id: amendaId });
 });
 
-app.patch("/amenzi-data/:id/platita", requireRole("leader"), (req, res) => {
-    db.prepare(`UPDATE amenzi SET status='platita' WHERE id=? AND org=?`).run(req.params.id,req.session.user.org);
+app.patch("/amenzi-data/:id/platita", requireAuth, fineScope, (req, res) => {
+    if(!db.prepare(`UPDATE amenzi SET status='platita' WHERE id=? AND org=?`).run(req.params.id,req.fineOrg).changes)return res.sendStatus(404);
     res.send("OK");
 });
 
-app.delete("/amenzi-data/:id", requireRole("leader"), (req, res) => {
-    db.prepare(`DELETE FROM amenzi WHERE id=? AND org=?`).run(req.params.id,req.session.user.org);
+app.delete("/amenzi-data/:id", requireAuth, fineScope, (req, res) => {
+    if(!db.prepare(`DELETE FROM amenzi WHERE id=? AND org=?`).run(req.params.id,req.fineOrg).changes)return res.sendStatus(404);
     res.send("OK");
 });
 

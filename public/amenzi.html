@@ -92,6 +92,9 @@
   .toast{position:fixed;bottom:28px;right:28px;background:var(--dark3);border:1px solid var(--red);color:#fff;font-weight:600;font-size:14px;letter-spacing:1px;padding:14px 24px;border-radius:4px;box-shadow:0 8px 32px rgba(0,0,0,.5),0 0 20px var(--red-glow);transform:translateY(80px);opacity:0;transition:.3s;z-index:999}
   .toast.show{transform:translateY(0);opacity:1}
   .section-title{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:4px;margin-bottom:16px;color:var(--text)}
+  #fineOrg{min-width:154px;opacity:1;color:#ff5766}
+  #fineOrg option{color:#fff;background:#19191d}
+  #fineOrg:disabled{cursor:default}
 </style>
 
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/bratva-lion.png"><link rel="stylesheet" href="/bratva-theme.css">
@@ -136,10 +139,8 @@
     <div class="hero-sub">Evidența amenzilor membrilor Bratva și Sputnik.</div>
   </div>
 
-  <!-- Faction filter tabs -->
   <div class="faction-tabs">
-    <button class="faction-tab active" onclick="setFaction('bratva',this)">🔱 Bratva</button>
-    <button class="faction-tab" onclick="setFaction('sputnik',this)">⚡ Sputnik</button>
+    <select class="faction-tab active" id="fineOrg" aria-label="Organizația pentru amenzi" onchange="setFaction(this.value)" disabled></select>
   </div>
 
   <!-- LEADER FORM -->
@@ -184,20 +185,20 @@ let user, members=[], currentFaction='bratva';
 async function init(){
   const r=await fetch("/me");
   user=await r.json();
-  currentFaction=user?.org||'bratva';
-  document.querySelectorAll('.faction-tab').forEach(el=>{
-    el.hidden=!el.getAttribute('onclick')?.includes(currentFaction);
-    el.style.display=el.hidden?'none':'';
-    el.classList.toggle('active',!el.hidden);
-  });
   if(!user){location.href="/login";return;}
-  document.getElementById("navUsername").textContent=user.username;
-  if(user.role?.toLowerCase()==="leader"){
-    document.getElementById("adminLink").style.display="";
-    document.getElementById("leaderForm").style.display="";
-    await loadMembers();
+  if(user.org==='service'){location.href='/service-amenzi';return;}
+  document.getElementById("navUsername").textContent=user.displayName||user.username;
+  const picker=document.getElementById('fineOrg');
+  for(const f of ['bratva','sputnik']){
+    if(f===user.org||canFine(f))picker.add(new Option(f==='bratva'?'🔱 BRATVA':'⚡ SPUTNIK',f));
   }
-  loadAmenzi();
+  picker.disabled=picker.options.length<2;
+  picker.value=user.org;
+  setFaction(picker.value);
+  if(canFine('bratva')||canFine('sputnik')){
+    document.getElementById("adminLink").style.display="";
+    loadMembers().catch(()=>showToast("Nu s-au putut încărca membrii."));
+  }
   setTimeout(scrollToHash,600);
 }
 
@@ -210,11 +211,13 @@ async function loadMembers(){
 function populateMemberSelect(){
   const sel=document.getElementById("fMember");
   sel.innerHTML='<option value="">— Selectează —</option>';
+  onMemberChange();
   const filtered=members.filter(m=>currentFaction==='bratva'?m.faction==='Bratva':m.faction==='Sputnik');
   filtered.forEach(m=>{
     const opt=document.createElement("option");
     opt.value=m.cnp;
-    opt.textContent=m.nume;
+    opt.disabled=!String(m.cnp||'').trim();
+    opt.textContent=m.nume+(opt.disabled?' · fără CNP':' · '+m.cnp);
     opt.dataset.cnp=m.cnp;
     opt.dataset.nume=m.nume;
     sel.appendChild(opt);
@@ -228,10 +231,12 @@ function onMemberChange(){
   document.getElementById("fNume").value=opt.dataset.nume||"";
 }
 
-function setFaction(f,btn){
+function canFine(f){
+  return f==='sputnik'?user.editSputnik===true:user.manage?.includes('bratva');
+}
+function setFaction(f){
   currentFaction=f;
-  document.querySelectorAll(".faction-tab").forEach(t=>t.classList.remove("active"));
-  btn.classList.add("active");
+  document.getElementById("leaderForm").style.display=canFine(f)?'':'none';
   populateMemberSelect();
   loadAmenzi();
 }
@@ -243,8 +248,15 @@ async function adaugaAmenda(){
   const motiv=document.getElementById("fMotiv").value.trim();
   const termen=document.getElementById("fTermen").value;
   if(!cnp||!suma||!motiv||!termen){showToast("Completează toate câmpurile!","#e74c3c");return;}
-  const res=await fetch("/amenzi-data",{method:"POST",headers:{"Content-Type":"application/json"},
+  const picker=document.getElementById('fineOrg'),submit=document.querySelector('#leaderForm .btn-adauga');
+  if(submit.disabled)return;
+  picker.disabled=submit.disabled=true;
+  let res;
+  try{
+    res=await fetch("/amenzi-data",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({cnp,nume,suma,motiv,termen,faction:currentFaction})});
+  }catch{showToast("Verifică lista înainte să reîncerci.");return;}
+  finally{picker.disabled=picker.options.length<2;submit.disabled=false;}
   if(!res.ok){showToast("Eroare la salvare!","#e74c3c");return;}
   document.getElementById("fMember").value="";
   document.getElementById("fCnp").value="";
@@ -256,17 +268,28 @@ async function adaugaAmenda(){
   loadAmenzi();
 }
 
+let listVersion=0;
 async function loadAmenzi(){
-  const r=await fetch(`/amenzi-data?faction=${currentFaction}`);
-  const list=await r.json();
+  const version=++listVersion;
   const cont=document.getElementById("amenziList");
+  cont.textContent="Se încarcă…";
+  let list;
+  try{
+    const r=await fetch(`/amenzi-data?faction=${currentFaction}`,{cache:'no-store'});
+    if(!r.ok)throw Error();
+    list=await r.json();
+  }catch{
+    if(version===listVersion)cont.textContent="Lista nu a putut fi încărcată.";
+    return;
+  }
+  if(version!==listVersion)return;
   if(!list.length){cont.innerHTML='<div class="empty-state">📭 Nicio amendă.</div>';return;}
   cont.innerHTML=list.map(a=>renderAmenda(a)).join("");
 }
 
 function renderAmenda(a){
   const dateStr=(a.postedAt||"").substring(0,10);
-  const isLeader=user.role?.toLowerCase()==="leader";
+  const isLeader=canFine(currentFaction);
   const actions=isLeader?`
     <div class="amenda-actions">
       ${a.status==='activa'?`<button class="btn-platita" onclick="marcheazaPlatita(${a.id})">✓ Platită</button>`:''}
@@ -289,8 +312,8 @@ function renderAmenda(a){
   </div>`;
 }
 
-async function marcheazaPlatita(id){ await fetch(`/amenzi-data/${id}/platita`,{method:"PATCH"}); showToast("✓ Marcată ca platită!","#27ae60"); loadAmenzi(); }
-async function stergeAmenda(id){ if(!confirm("Ștergi amenda?")) return; await fetch(`/amenzi-data/${id}`,{method:"DELETE"}); showToast("Amendă ștearsă."); loadAmenzi(); }
+async function marcheazaPlatita(id){ if(!(await fetch(`/amenzi-data/${id}/platita?faction=${currentFaction}`,{method:"PATCH"})).ok)return showToast("Amenda nu a fost actualizată."); showToast("✓ Marcată ca platită!","#27ae60"); loadAmenzi(); }
+async function stergeAmenda(id){ if(!confirm("Ștergi amenda?")) return; if(!(await fetch(`/amenzi-data/${id}?faction=${currentFaction}`,{method:"DELETE"})).ok)return showToast("Amenda nu a fost ștearsă."); showToast("Amendă ștearsă."); loadAmenzi(); }
 function scrollToHash(){ if(!location.hash) return; const el=document.querySelector(location.hash); if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.style.outline='2px solid var(--red-bright)';setTimeout(()=>el.style.outline='',2000);} }
 function esc(s){return(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function showToast(msg,color){const t=document.getElementById("toast");t.textContent=msg;t.style.borderColor=color||"var(--red)";t.classList.add("show");setTimeout(()=>t.classList.remove("show"),3000);}
