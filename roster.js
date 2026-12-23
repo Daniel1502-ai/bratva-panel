@@ -2,9 +2,9 @@ const {createHash}=require('node:crypto')
 const common=['nume','cnp','telefon','grad','discordId']
 const fields={
   bratva:common.concat('masca','bandana','manusa','sindicat','taskSaptamanal','recuperare','retired'),
-  sputnik:common.concat('task','taskAvansari','invoire','prezenta')
+  sputnik:common.concat('vesta','task','taskAvansari','invoire','prezenta')
 }
-const flags=new Set(['masca','bandana','manusa','sindicat','recuperare','retired'])
+const flags=new Set(['vesta','masca','bandana','manusa','sindicat','recuperare','retired'])
 const defaults={taskSaptamanal:'Nu',task:'Nu',invoire:'Nu',prezenta:'Nu'}
 function project(row,org){
   return Object.fromEntries(fields[org].map(k=>[k,flags.has(k)?Number(!!row[k]):
@@ -17,7 +17,9 @@ module.exports=function createRoster(db){
   const pages=()=>db.prepare('SELECT page_num FROM sputnik_pages ORDER BY page_num').all().map(r=>r.page_num)
   const tables=org=>org==='bratva'?['bratva']:pages().map(table)
   function ensure(t){
-    if(!db.prepare('PRAGMA table_info('+t+')').all().some(c=>c.name==='discordId'))db.exec('ALTER TABLE '+t+' ADD COLUMN discordId TEXT')
+    const columns=db.prepare('PRAGMA table_info('+t+')').all().map(c=>c.name)
+    if(t!=='bratva' && !columns.includes('vesta'))db.exec('ALTER TABLE '+t+' ADD COLUMN vesta INTEGER NOT NULL DEFAULT 0')
+    if(!columns.includes('discordId'))db.exec('ALTER TABLE '+t+' ADD COLUMN discordId TEXT')
   }
   db.transaction(()=>{
     db.exec('CREATE TABLE IF NOT EXISTS roster_history(discordId TEXT PRIMARY KEY, detail TEXT NOT NULL)')
@@ -111,6 +113,7 @@ module.exports=function createRoster(db){
       if(r.discordId){
         const old=managed.get(r.discordId)
         if(!old)return false
+        if(org==='sputnik' && entry.vesta==null)r.vesta=old.vesta
         managed.delete(r.discordId)
         for(const key of ['nume','cnp','grad'])r[key]=old[key]
       }

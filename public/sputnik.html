@@ -372,6 +372,18 @@
     transform: translateY(80px); opacity: 0; transition: all 0.3s ease; z-index: 999;
   }
   .toast.show { transform: translateY(0); opacity: 1; }
+  .table-wrap .vest-cell { text-align:center; }
+  .table-wrap input.vest-toggle {
+    appearance:none; display:inline-grid; place-content:center;
+    width:32px; min-width:32px; height:32px; padding:0; margin:0;
+    background:var(--dark3); border:1px solid #ffffff30; border-radius:4px;
+    vertical-align:middle; cursor:pointer; color:#ff6370;
+  }
+  .table-wrap input.vest-toggle:checked { background:#c0392b33; border-color:var(--red); }
+  .table-wrap input.vest-toggle:checked::after { content:"✓"; font:700 17px system-ui; }
+  .table-wrap input.vest-toggle:disabled { opacity:1; cursor:default; }
+  .table-wrap input.vest-toggle:enabled:hover { border-color:var(--red); }
+  .table-wrap input.vest-toggle:focus-visible { outline:2px solid #ff5561; outline-offset:2px; }
 </style>
 
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/bratva-lion.png"><link rel="stylesheet" href="/bratva-theme.css">
@@ -443,6 +455,7 @@
           <th>CNP</th>
           <th>Telefon</th>
           <th>Grad</th>
+          <th style="text-align:center">Vestă</th>
           <th>Task Săptămânal</th>
           <th>Task Avansări</th>
           <th>Învoire</th>
@@ -569,12 +582,13 @@ function collectData(){
   const rows = document.querySelectorAll("#tableBody tr");
   const data = [];
   rows.forEach(r=>{
-    const inputs = r.querySelectorAll("input");
+    const inputs = r.querySelectorAll("input:not([type=checkbox])");
     const selects = r.querySelectorAll("select");
     const invoireSpan = r.querySelector("[data-invoire]");
     if(inputs.length < 4 || selects.length < 3) return;
     data.push({
       discordId: r.dataset.discordId || null,
+      vesta: Number(r.querySelector(".vest-toggle").checked),
       nume: inputs[0].value, cnp: inputs[1].value, telefon: inputs[2].value,
       grad: selects[0].value, task: selects[1].value, taskAvansari: inputs[3].value,
       invoire: invoireSpan ? invoireSpan.dataset.invoire : "Nu",
@@ -657,7 +671,7 @@ function addRow(){
 }
 
 function getSputnikRowCnp(row){
-  const inputs = row.querySelectorAll("input");
+  const inputs = row.querySelectorAll("input:not([type=checkbox])");
   if(inputs[1]) return inputs[1].value.trim();
   const cell = row.children[2];
   if(!cell) return "";
@@ -740,6 +754,7 @@ function createRows(data=[]){
 
   for(let i=0;i<sorted.length;i++){
     const d = sorted[i]||{};
+    const vestCell = `<td class="vest-cell"><input class="vest-toggle" type="checkbox" aria-label="Vestă, rândul ${i+1}" ${Number(d.vesta)===1?"checked":""} ${isLeader?"":"disabled"}></td>`;
     if(isLeader){
       const daNu = (val) => `
         <select class="color-select">
@@ -752,6 +767,7 @@ function createRows(data=[]){
         <td><input ${d.discordId?"readonly":""} value="${d.cnp||""}" placeholder="—"></td>
         <td><input value="${d.telefon||""}" placeholder="—"></td>
         <td><select class="grade-select" ${d.discordId?"disabled":""}>${grades.map(g=>`<option ${d.grad===g?"selected":""}>${g}</option>`).join("")}</select></td>
+        ${vestCell}
         <td>${daNu(d.task)}</td>
         <td><input value="${d.taskAvansari||""}" placeholder="—"></td>
         <td><span class="danu-text ${d.invoire=="Da"?"is-da":"is-nu"}" data-invoire="${d.invoire||"Nu"}" data-invoire-cell>${d.invoire||"Nu"}</span></td>
@@ -767,6 +783,7 @@ function createRows(data=[]){
         <td>${sv(d.cnp)}</td>
         <td>${sv(d.telefon)}</td>
         <td><span class="grade-text">${d.grad||grades[0]}</span></td>
+        ${vestCell}
         <td>${dn(d.task)}</td>
         <td>${sv(d.taskAvansari)}</td>
         <td><span class="danu-text ${d.invoire=="Da"?"is-da":"is-nu"}" data-invoire="${d.invoire||"Nu"}" data-invoire-cell>${d.invoire||"Nu"}</span></td>
