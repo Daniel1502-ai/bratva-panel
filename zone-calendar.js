@@ -2,12 +2,15 @@ const localDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Bucharest',yea
 const pad=n=>String(n).padStart(2,'0')
 function parse(content,map){
  const plain=content.replace(/[*_~\x60]/g,'')
- const date=plain.match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d\d)\b/)
+ const date=plain.match(/\b(\d{1,2})[./-](\d{1,2})[./-]((?:20)?\d\d)\b/)
  if(!date)return []
- const day=date[3]+'-'+pad(date[2])+'-'+pad(date[1])
+ const day=(date[3].length===2?'20':'')+date[3]+'-'+pad(date[2])+'-'+pad(date[1])
  const stamp=new Date(day+'T00:00:00Z')
  if(!Number.isFinite(+stamp)||stamp.toISOString().slice(0,10)!==day)return []
- const parts=plain.split(/<@&(\d{17,20})>/)
+ // Discord role mentions arrive as IDs. Also accept a literal group header.
+ const tagged=plain.replace(/^[ \t]*@(BRATVA|SPUTNIK)(?=[ \t:\r\n]|$)/gim,
+   (header,name)=>map[name.toUpperCase()]?'<@&'+map[name.toUpperCase()]+'>':header)
+ const parts=tagged.split(/<@&(\d{17,20})>/)
  const result=[]
  for(let i=1;i<parts.length;i+=2){
    const org=['bratva','sputnik'].find(x=>map[x.toUpperCase()]===parts[i])
@@ -98,7 +101,8 @@ function install(app,db,{guild,bot,map,discord,channelId,rosterMember}){
    const {lists,note}=await sync(month)
    const days=calendar({month,org,id,today,lists,leaves,joined:member.joinedAt?localDate.format(new Date(member.joinedAt)):null})
    const incomplete=lists.some(l=>l.org===org&&!l.complete)
-   res.json({days,note:note||(incomplete?'Listă incompletă. Verifică mențiunile și totalul.':'')})
+   const missing=lists.length&&!lists.some(l=>l.org===org)
+   res.json({days,note:note||(incomplete?'Listă incompletă. Verifică mențiunile și totalul.':missing?'Nu s-a identificat o listă pentru @'+org.toUpperCase()+' în această lună.':'')})
  })
 }
 module.exports={install,calendar,parse}

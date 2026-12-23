@@ -23,3 +23,15 @@ check(status(text,{today:'2026-12-22'}),undefined)
 check(status(''),undefined)
 check(parse(text.replace('23.12','31.02'),map).length,0)
 check(parse(text.replace('23.12.2026','29.02.2024'),map).length,1)
+
+const group=(count)=>Array.from({length:count},(_,i)=>'<@'+(BigInt(id)+BigInt(i))+'>').join(' ')
+const b='Prezența Zona\n23.12.26:\n<@&'+map.BRATVA+'>\n'+group(25)+'\nTotal: 25'
+const sp='prezenta zona\n23.12.2026\n<@&'+map.SPUTNIK+'> : '+group(23)+'\nTOTAL 23'
+check(status(b,{org:'bratva'}),'present')
+check(status(b.replace('<@&'+map.BRATVA+'>','@BRATVA'),{org:'bratva'}),'present')
+check(status(b,{org:'bratva',id:'300000000000000000'}),'absent')
+check(status(b),undefined)
+check(status(sp),'present')
+check(status(sp,{org:'bratva'}),undefined)
+check(parse(b.replace('23.12.26','29.02.26'),map).length,0)
+check(parse(b.replace('23.12.26','23.12.226'),map).length,0)
