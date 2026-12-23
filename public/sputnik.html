@@ -598,28 +598,53 @@ async function showHidden(){
     line.append(btn);box.append(line)
   }
 }
-async function setHidden(id,hide,name){
-  if(hasUnsavedSputnikChanges)return alert('Salvează modificările din tabel înainte de a continua.')
-  if(!confirm(hide?'Scoți '+name+' din tabel? Gradul Discord și istoricul rămân intacte.':'Restabilești '+name+' dacă are rolurile necesare?'))return
+let removing=false
+function askRemoval(message){
+  const dialog=document.createElement('dialog')
+  dialog.style.cssText='max-width:min(400px,85vw);background:#18191f;color:white;border:1px solid #633;border-radius:12px;padding:24px'
+  dialog.innerHTML='<form method="dialog"><p style="margin-bottom:20px"></p><button class="btn-secondary" value="cancel" autofocus>Anulează</button> <button class="btn-delete" value="ok">Confirmă</button></form>'
+  dialog.querySelector('p').textContent=message
+  document.body.appendChild(dialog)
+  return new Promise(resolve=>{
+    dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue==='ok')}
+    dialog.showModal()
+  })
+}
+async function setHidden(id,hide,name,row=null){
+  if(removing)return
+  removing=true
+  const body=document.getElementById('tableBody')
+  const controls=[body,document.getElementById('saveBtn'),document.getElementById('addRowBtn')]
+  const version=rosterVersion
+  const dirty=hasUnsavedSputnikChanges
   try{
-    const res=await fetch('/sputnik-hidden',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,hide})})
-    if(!res.ok)throw Error()
+    const message=!id?'Ștergi definitiv rândul manual pentru '+(name||'membrul fără nume')+'?':
+      hide?'Scoți '+name+' din tabel? Gradul Discord și istoricul rămân intacte.':'Restabilești '+name+' dacă are rolurile necesare?'
+    if(!await askRemoval(message+(dirty?' Se vor salva și modificările din tabel.':'')))return
+    if(version!==rosterVersion || (row&&!body.contains(row)))return alert('Lista s-a schimbat. Selectează din nou membrul.')
+    controls.forEach(el=>el.inert=true)
+    setSaveStatus('Se salvează…','is-dirty')
+    if(!id||dirty){
+      const rows=collectData()
+      if(rows.length!==body.rows.length || (!id&&(!row||row.sectionRowIndex<0||rows[row.sectionRowIndex].discordId)))throw Error('Rând invalid. Reîncarcă pagina.')
+      if(!id)rows.splice(row.sectionRowIndex,1)
+      if(!await save(rows))return
+    }
+    if(id){
+      const res=await fetch('/sputnik-hidden',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,hide})})
+      if(res.redirected)throw Error('Sesiunea a expirat. Reconectează-te.')
+      if(!res.ok)throw Error(({403:'Este necesar rolul Lider Sputnik.',409:'Membrul nu mai apare în lista Discord. Reîncarcă pagina.',503:'Discord nu răspunde. Reîncearcă mai târziu.'})[res.status]||'Eroare la salvare ('+res.status+').')
+    }
     await load()
-    showToast(hide?'Membru exclus din tabel':'Excludere anulată')
-  }catch{showToast('Operația nu a reușit. Reîncarcă pagina.')}
+    showToast(!id?'Rând șters':hide?'Membru exclus din tabel':'Excludere anulată')
+  }catch(err){
+    setSaveStatus('Verifică lista','is-error')
+    alert(err.message||'Reîncarcă pagina pentru a verifica lista.')
+  }finally{
+    controls.forEach(el=>el.inert=false)
+    removing=false
+  }
 }
-function deleteRow(rowIndex){
-  const currentData = collectData();
-  if(rowIndex < 0 || rowIndex >= currentData.length) return;
-  const member=currentData[rowIndex]
-  if(member.discordId)return setHidden(member.discordId,true,member.nume)
-  if(member.nume&&!confirm('Ștergi rândul manual pentru '+member.nume+'?'))return
-  currentData.splice(rowIndex, 1);
-  createRows(currentData);
-  queueSputnikDraftSave();
-  showToast('Rând eliminat. Apasă Salvează pentru confirmare.')
-}
-
 function addRow(){
   createRows([...collectData(), {
     nume: "", cnp: "", telefon: "", grad: grades[grades.length - 1],
@@ -656,7 +681,7 @@ async function refreshSputnikInvoireStatuses(){
   const nextVersion=res.headers.get('X-Roster-Version')
   if(nextVersion && rosterVersion && nextVersion!==rosterVersion){
     if(hasUnsavedSputnikChanges)setSaveStatus('Lista s-a schimbat. Păstrează modificările înainte de reîncărcare.', 'is-error')
-    else if(!document.activeElement?.closest('#tableBody'))await load()
+    else if(!removing&&!document.activeElement?.closest('#tableBody'))await load()
     return
   }
   const statusByCnp = new Map(
@@ -707,7 +732,7 @@ function createRows(data=[]){
   const manual=filled.filter(d=>!d.discordId)
   const sorted=[...sortByGrade(linked),...sortByGrade(manual),...empty]
   document.getElementById('rosterTotals').textContent=linked.length+' Discord · '+manual.length+' manual · '+linked.filter(d=>!d.cnp).length+' fără CNP'
-  if(isLeader && sorted.length === 0) sorted.push({});
+  
 
   for(let i=0;i<sorted.length;i++){
     const d = sorted[i]||{};
@@ -752,10 +777,13 @@ function createRows(data=[]){
     const td = document.createElement("td");
     td.style.textAlign = "center";
     if(isLeader){
-      td.innerHTML = `<div class="action-cell"><button class="btn-delete" onclick="deleteRow(${index})">Șterge</button></div>`;
+      td.innerHTML = `<div class="action-cell"><button class="btn-delete" type="button">Șterge</button></div>`;
     } else {
       td.innerHTML = `<span style="color:var(--muted)">â€”</span>`;
     }
+    if(isLeader)td.querySelector('button').addEventListener('click',()=>{
+      setHidden(row.dataset.discordId,true,row.querySelector('input').value,row)
+    })
     row.appendChild(td);
   });
   const memberCount = sorted.filter(d => d.nume && d.nume.trim() !== "").length;
@@ -793,14 +821,15 @@ async function load(){
   refreshSputnikInvoireStatuses().catch(() => {});
 }
 
-async function save(){
-  const payload = collectData().filter(d =>
+async function save(rows=collectData()){
+  const payload = rows.filter(d =>
     (d.nume && d.nume.trim() !== "") ||
     (d.cnp && d.cnp.trim() !== "") ||
     (d.telefon && d.telefon.trim() !== "") ||
     (d.taskAvansari && d.taskAvansari.trim() !== "")
   );
   const res = await fetch("/sputnik-all",{method:"POST",headers:{"Content-Type":"application/json","X-Roster-Version":rosterVersion},body:JSON.stringify(payload)});
+  if(res.redirected)throw Error("Sesiunea a expirat. Reconectează-te.")
   if(res.status===409){
     setSaveStatus("Lista s-a schimbat. Copiază modificările și reîncarcă pagina.", "is-error")
     showToast("Salvarea a fost oprită pentru a proteja datele noi.")
@@ -816,7 +845,8 @@ async function save(){
   hasUnsavedSputnikChanges = false;
   clearSputnikDraft();
   setSaveStatus("Sincronizat", "is-saved");
-  showToast("Date salvate cu succes");
+  if(!removing)showToast("Date salvate cu succes");
+  return true;
 }
 function showToast(msg){
   const t = document.getElementById("toast");
