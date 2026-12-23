@@ -16,8 +16,30 @@ for(const el of document.querySelectorAll('.sb-icon,.sb-user-icon,.hub .card-ico
  const key=Object.keys(paths).find(x=>url.includes(x))
  el.innerHTML='<svg width="21" height="21" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+(paths[key]||paths.dashboard)+'"/></svg>'
 }
+function photo(host,url,lazy=false){
+ if(!host||!url||!url.startsWith('https://cdn.discordapp.com/'))return
+ const image=new Image()
+ image.className='dc-photo'
+ image.alt=''
+ image.referrerPolicy='no-referrer'
+ if(lazy)image.loading='lazy'
+ image.onerror=()=>image.remove()
+ image.src=url
+ host.append(image)
+}
+function portrait(info,url){
+ if(!url)return
+ const holder=document.createElement('div')
+ holder.className='dc-portrait'
+ info.querySelector('h2').before(holder)
+ photo(holder,url)
+}
+const group=document.body.dataset.roster?.toLowerCase()
+const avatarData=fetch('/member-avatars'+(group?'?org='+group:''),{cache:'no-store'})
+ .then(r=>r.ok?r.json():{}).catch(()=>({}))
 const account=document.querySelector('.sidebar .sb-user')
 if(account){
+ avatarData.then(data=>photo(account.querySelector('.sb-user-icon'),data.self))
  account.tabIndex=0
  account.setAttribute('role','button')
  account.setAttribute('aria-haspopup','dialog')
@@ -47,6 +69,7 @@ async function openMine(){
    if(!res.ok||res.redirected)throw Error()
    const data=await res.json()
    if(!sheet.open)return
+   portrait(info,data.avatar)
    info.querySelector('h2').textContent=data.name||'Membru'
    const fields=[['Organizație',({bratva:'Bratva',sputnik:'Sputnik',service:'Service'})[data.org]||'Fără organizație'],['Grad',data.rank],['CNP FiveM',data.cnp],['Telefon',data.phone]]
    if(data.discordName)fields.push(['Discord',data.discordName])
@@ -156,6 +179,7 @@ function profile(row){
  info.className='profile-data'
  cal.className='zone-cal'
  info.append(...sheet.childNodes)
+ avatarData.then(data=>portrait(info,data.avatars?.[row.dataset.discordId]))
  columns.append(info,cal)
  sheet.classList.add('with-calendar')
  sheet.append(columns)
@@ -178,6 +202,7 @@ function badges(){
    badge.title='Fișa lui '+name
    badge.setAttribute('aria-label',badge.title)
    badge.textContent=name.split(/\s+/).slice(0,2).map(x=>Array.from(x)[0]).join('').toUpperCase()
+   if(row.dataset.discordId)avatarData.then(data=>photo(badge,data.avatars?.[row.dataset.discordId],true))
    badge.onclick=()=>profile(row)
    row.cells[0].prepend(badge)
  }

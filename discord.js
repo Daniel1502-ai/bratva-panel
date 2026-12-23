@@ -62,6 +62,16 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
    return response.json()
  }
  const cache=new Map()
+ function avatarUrl(member){
+   const u=member.user
+   if(!valid(u?.id))return null
+   const cdn='https://cdn.discordapp.com/'
+   const hash=value=>typeof value==='string'&&/^(?:a_)?[a-f0-9]{32}$/i.test(value)
+   if(hash(member.avatar))return cdn+'guilds/'+guild+'/users/'+u.id+'/avatars/'+member.avatar+'.webp?size=128'
+   if(hash(u.avatar))return cdn+'avatars/'+u.id+'/'+u.avatar+'.webp?size=128'
+   const index=Number(u.discriminator)>0?Number(u.discriminator)%5:Number((BigInt(u.id)>>22n)%6n)
+   return cdn+'embed/avatars/'+index+'.png'
+ }
  async function profile(id,fresh=false){
    await resolveRoles()
    const hit=cache.get(id)
@@ -69,7 +79,7 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
    const member=await discord('/guilds/'+guild+'/members/'+id,{headers:{Authorization:'Bot '+bot}})
    const rights=member&&!member.pending&&access(member.roles,map)
    if(!rights){cache.delete(id);return null}
-   const value={...rights,discordId:id,displayName:member.nick||member.user.global_name||member.user.username}
+   const value={...rights,avatar:avatarUrl(member),discordId:id,displayName:member.nick||member.user.global_name||member.user.username}
    cache.set(id,{value,until:Date.now()+30000})
    return value
  }
@@ -213,7 +223,7 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
      for(;;){
        const page=await discord('/guilds/'+guild+'/members?limit=1000&after='+after,{headers:{Authorization:'Bot '+bot}})
        if(!Array.isArray(page)||page.some(m=>!valid(m.user?.id)||!Array.isArray(m.roles)))throw Error('Incomplete Discord page')
-       members.push(...page.filter(m=>!m.pending&&!m.user.bot).map(m=>({id:m.user.id,joinedAt:m.joined_at,name:m.nick||m.user.global_name||m.user.username,...access(m.roles,map)})))
+       members.push(...page.filter(m=>!m.pending&&!m.user.bot).map(m=>({id:m.user.id,avatar:avatarUrl(m),joinedAt:m.joined_at,name:m.nick||m.user.global_name||m.user.username,...access(m.roles,map)})))
        if(page.length<1000)break
        if(page.at(-1).user.id===after)throw Error('Invalid Discord cursor')
        after=page.at(-1).user.id
@@ -256,6 +266,17 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
    res.set('X-Roster-Version',roster.revision(org))
    next()
  })
+ app.get('/member-avatars',async(req,res)=>{
+   res.set('Cache-Control','private, no-store')
+   const u=req.session.user
+   if(!u)return res.sendStatus(401)
+   const {org}=req.query
+   if(!org||!req.session.discordId||u.org==='service')return res.json({self:u.avatar,avatars:{}})
+   if(!['bratva','sputnik'].includes(org))return res.sendStatus(400)
+   await refresh()
+   const rows=list?visible(list).filter(m=>m.rosterOrg===org):[]
+   res.json({self:u.avatar,avatars:Object.fromEntries(rows.map(m=>[m.id,m.avatar]))})
+ })
  app.get('/my-profile',async(req,res)=>{
    res.set('Cache-Control','private, no-store')
    const u=req.session.user
@@ -276,7 +297,7 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
        if(row)break
      }
    }
-   res.json({name:row?.nume||u.displayName,discordName:u.displayName,org,rank:u.rank,cnp:u.cnp,phone:row?.telefon,
+   res.json({avatar:u.avatar,name:row?.nume||u.displayName,discordName:u.displayName,org,rank:u.rank,cnp:u.cnp,phone:row?.telefon,
      attendanceId:row?id:null,siteManager:u.siteManager})
  })
  require('./zone-calendar').install(app,db,{

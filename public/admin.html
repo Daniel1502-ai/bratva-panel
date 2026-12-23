@@ -20,6 +20,12 @@ function render(){
  info.textContent=visible.length+' membri · '+rows.filter(m=>m.claim).length+' cereri de asociere'
  for(const m of visible){
  const card=el('article','',main),who=el('div','',card)
+ if(m.avatar){
+   const img=new Image()
+   img.alt='';img.loading='lazy';img.className='directory-avatar';img.referrerPolicy='no-referrer'
+   img.onerror=()=>img.remove()
+   img.src=m.avatar;who.append(img)
+ }
  el('b',m.name,who);el('small',m.id,who);el('span',m.rank,card)
  el('div',m.cnp?'CNP '+m.cnp:m.claim?'Solicită CNP '+m.claim:'Fără cont asociat',card)
  if(m.claim&&!m.cnp)for(const approve of [true,false]){
