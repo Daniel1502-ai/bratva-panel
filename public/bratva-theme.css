@@ -116,3 +116,28 @@ body[data-roster] .sb-user-icon{font-size:0}
 .service-entry .card-header{background:linear-gradient(120deg,#4a1018,#1c1016)}
 .service-entry .brand{color:#fff}
 @media(max-width:740px){.gateway .left{background-position:14% 30%,center;background-size:36vw auto,cover;padding-top:20vh}}
+
+.member-sheet.with-calendar{width:min(830px,95vw);max-height:92dvh;overflow:auto;background:linear-gradient(130deg,#290f16,#141417 38%);padding:0}
+.with-calendar .profile-columns{display:grid;grid-template-columns: minmax(0, .9fr) minmax(360px,1.1fr)}
+.profile-columns>section{padding:26px;min-width:0}
+.profile-columns .profile-data{background:var(--lion) right -12px top -14px/110px no-repeat}
+.profile-columns .zone-cal{border-left:1px solid #ffffff15;background:#101014}
+.zone-cal .cal-controls{display:flex;align-items:center;gap:6px;margin:15px 0}
+.member-sheet .cal-controls :is(button,select){margin:0;width:auto;padding:8px 10px;border:1px solid #ffffff16;background:#202025;color:#fff;border-radius:8px;font:700 14px var(--face);min-width:0}
+.zone-cal .cal-controls select{flex:1}
+.zone-cal .cal-controls button:hover{background:#941124}
+.zone-cal .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+.cal-grid span{font:600 11px var(--face);color:#aaa7b0;padding:4px 0}
+.zone-cal .cal-grid time{font:700 13px var(--face);display:grid;place-items:center;height:35px;border-radius:8px;background:#1f1f25;color:#aaa9b4}
+.zone-cal time[aria-current]{outline:1px solid #fff;outline-offset:1px}
+.zone-cal .cal-grid time.present{color:#74f6ac;background:#143d2b}
+.zone-cal .cal-grid time.absent{color:#ff929d;background:#501922}
+.zone-cal .cal-grid time.leave{color:#ffda6f;background:#483718}
+.zone-cal .cal-key{display:flex;flex-wrap:wrap;gap:8px 15px;margin-top:18px;font:600 12px var(--face);color:#dedce0}
+.zone-cal .cal-key span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#74747e;margin-right:6px}
+.cal-key span.present:before{background:#53d999}
+.cal-key span.absent:before{background:#ff5867}
+.cal-key span.leave:before{background:#ffd163}
+.zone-cal .cal-status{margin-top:12px;font:500 12px/1.5 var(--face);color:#b4b1bd}
+.member-sheet.with-calendar>button{margin:0;width:100%;border-radius:0;border-top:1px solid #ffffff13;background:#1c1c22}
+@media(max-width:700px){.with-calendar .profile-columns{grid-template-columns:1fr}.profile-columns>section{padding:18px}.with-calendar .profile-data p{padding:7px 0;margin:0}.with-calendar .profile-data h2{margin:14px 0}.profile-columns .zone-cal{border:0;border-top:1px solid #ffffff16}}

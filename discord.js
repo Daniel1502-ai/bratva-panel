@@ -209,7 +209,7 @@ function install(app,db,env=process.env){
      for(;;){
        const page=await discord('/guilds/'+guild+'/members?limit=1000&after='+after,{headers:{Authorization:'Bot '+bot}})
        if(!Array.isArray(page)||page.some(m=>!valid(m.user?.id)||!Array.isArray(m.roles)))throw Error('Incomplete Discord page')
-       members.push(...page.filter(m=>!m.pending&&!m.user.bot).map(m=>({id:m.user.id,name:m.nick||m.user.global_name||m.user.username,...access(m.roles,map)})))
+       members.push(...page.filter(m=>!m.pending&&!m.user.bot).map(m=>({id:m.user.id,joinedAt:m.joined_at,name:m.nick||m.user.global_name||m.user.username,...access(m.roles,map)})))
        if(page.length<1000)break
        if(page.at(-1).user.id===after)throw Error('Invalid Discord cursor')
        after=page.at(-1).user.id
@@ -244,6 +244,13 @@ function install(app,db,env=process.env){
    }
    res.set('X-Roster-Version',roster.revision(org))
    next()
+ })
+ require('./zone-calendar').install(app,db,{
+   guild,bot,map,discord,channelId:env.DISCORD_ZONE_CHANNEL_ID,
+   rosterMember:async(id,org)=>{
+     await refresh()
+     return list&&visible(list).find(m=>m.id===id&&m.rosterOrg===org)
+   }
  })
  app.get('/sputnik-hidden',leader,(req,res)=>{
    if(!req.session.user.editSputnik)return res.sendStatus(403)

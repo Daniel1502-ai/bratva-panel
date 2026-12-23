@@ -19,6 +19,65 @@ for(const el of document.querySelectorAll('.sb-icon,.sb-user-icon,.hub .card-ico
 const tbody=document.querySelector('[data-roster] #tableBody')
 if(!tbody)return
 const read=cell=>cell?.querySelector('input,select')?.value??cell?.textContent.trim()??''
+function calendar(box,id,org){
+ const clock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Bucharest',year:'numeric',month:'2-digit',day:'2-digit'})
+ const today=clock.format(new Date())
+ let [year,month]=today.split('-').map(Number)
+ let version=0
+ box.innerHTML='<div class="eyebrow">Prezență zonă</div><div class="cal-controls"><button type="button" aria-label="Luna anterioară">‹</button><select aria-label="Lună"></select><select aria-label="An"></select><button type="button" aria-label="Luna următoare">›</button></div><div class="cal-grid"></div><div class="cal-key"><span class="present">Prezent</span><span class="absent">Absent</span><span class="leave">Învoire</span><span>Fără date</span></div><div class="cal-status" role="status"></div>'
+ const [months,years]=box.querySelectorAll('select')
+ const [prev,next]=box.querySelectorAll('button')
+ const grid=box.querySelector('.cal-grid'),note=box.querySelector('.cal-status')
+ for(let m=1;m<=12;m++)months.add(new Option(new Date(2024,m-1,1).toLocaleString('ro-RO',{month:'long'}),m))
+ const max=year+1
+ for(let y=max;y>=2015;y--)years.add(new Option(y,y))
+ const labels={present:'Prezent',absent:'Absent',leave:'Învoire'}
+ function render(key,days){
+   grid.replaceChildren()
+   for(const name of ['Lu','Ma','Mi','Jo','Vi','Sâ','Du']){
+     const el=document.createElement('span');el.textContent=name;grid.append(el)
+   }
+   for(let d=1;d<=new Date(year,month,0).getDate();d++){
+     const date=key+'-'+String(d).padStart(2,'0')
+     const el=document.createElement('time')
+     if(d===1)el.style.gridColumnStart=1+(new Date(year,month-1,1).getDay()+6)%7
+     if(date===today)el.setAttribute('aria-current','date')
+     const state=days[date]
+     el.dateTime=date
+     el.textContent=d
+     if(labels[state])el.className=state
+     el.title=date+' · '+(labels[state]||'Fără date')
+     el.setAttribute('aria-label',el.title)
+     grid.append(el)
+   }
+ }
+ async function load(delta=0,background=false){
+   const date=new Date(year,month-1+delta,1)
+   year=date.getFullYear();month=date.getMonth()+1
+   months.value=month;years.value=year
+   prev.disabled=year===2015&&month===1
+   next.disabled=year===max&&month===12
+   const seq=++version,key=year+'-'+String(month).padStart(2,'0')
+   if(!background)render(key,{})
+   if(!id){note.textContent='Membrul nu are un cont Discord asociat.';return}
+   if(!background)note.textContent='Se verifică listele…'
+   try{
+     const res=await fetch('/zone-calendar?'+new URLSearchParams({id,org,month:key}),{cache:'no-store'})
+     if(!res.ok)throw Error()
+     const data=await res.json()
+     if(seq!==version)return
+     render(key,data.days)
+     note.textContent=data.note||(!Object.keys(data.days).length?'Nu există date pentru această lună.':'')
+   }catch{if(seq===version)note.textContent='Calendar indisponibil. Redeschide fișa pentru a reîncerca.'}
+ }
+ prev.onclick=()=>load(-1);next.onclick=()=>load(1)
+ months.onchange=years.onchange=()=>{month=+months.value;year=+years.value;load()}
+ load()
+ if(id){
+   const timer=setInterval(()=>{if(!document.hidden)load(0,true)},15000)
+   box.closest('dialog').addEventListener('close',()=>{clearInterval(timer);version++},{once:true})
+ }
+}
 function profile(row){
  const sheet=document.createElement('dialog')
  sheet.className='member-sheet'
@@ -31,6 +90,15 @@ function profile(row){
    line.append(label,v)
    sheet.append(line)
  }
+ const columns=document.createElement('div'),info=document.createElement('section'),cal=document.createElement('section')
+ columns.className='profile-columns'
+ info.className='profile-data'
+ cal.className='zone-cal'
+ info.append(...sheet.childNodes)
+ columns.append(info,cal)
+ sheet.classList.add('with-calendar')
+ sheet.append(columns)
+ calendar(cal,row.dataset.discordId,document.body.dataset.roster.toLowerCase())
  const close=document.createElement('button')
  close.textContent='Închide'
  close.onclick=()=>sheet.close()
