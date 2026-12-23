@@ -6,14 +6,21 @@ const serverNames={
  'Vor V Zakone':'Vor v Zakone - INSIGNA',
  'Knyaz':'Knyaz - COORDONATOR SPUTNIK'
 }
+const requiredRoles=[...ranks,'BRATVA','SPUTNIK']
 function access(ids,map){
-  const found=ranks.filter(name=>map[name] && ids.includes(map[name]))
-  const leaders=found.filter(name=>['Pakhan','Spetsnaz','Lider Sputnik'].includes(name))
-  const rank=leaders[0] || found[0]
-  if(!rank) return null
-  return {rank,org:ranks.indexOf(rank)<6?'bratva':'sputnik',role:leaders.length?'leader':'member'}
+  const has=name=>!!map[name] && ids.includes(map[name])
+  const b=ranks.slice(0,6).find(has),s=ranks.slice(7).find(has)
+  const rosterOrg=b&&has('BRATVA')?'bratva':s&&has('SPUTNIK')?'sputnik':null
+  const manage=[]
+  if(has('Pakhan')||has('Spetsnaz'))manage.push('bratva')
+  if(has('Lider Sputnik'))manage.push('sputnik')
+  // Keep login separate from the stricter rules for displaying a row.
+  if(!b&&!s&&!manage.length)return null
+  const org=rosterOrg||(b?'bratva':'sputnik')
+  const rank=org==='bratva'?b:s||'Lider Sputnik'
+  return {rank,org,rosterOrg,manage,role:manage.includes(org)?'leader':'member'}
 }
-module.exports={access,ranks,install}
+module.exports={access,ranks,requiredRoles,install}
 function install(app,db,env=process.env){
  const {DISCORD_CLIENT_ID:client_id,DISCORD_CLIENT_SECRET:client_secret,DISCORD_BOT_TOKEN:bot,DISCORD_GUILD_ID:guild,APP_URL:url}=env
  const map=JSON.parse(env.DISCORD_ROLES||'{}')
@@ -21,15 +28,15 @@ function install(app,db,env=process.env){
  if(!valid(client_id)||!valid(guild)||!client_secret||!bot||!/^https:\/\/[^/]+$/.test(url||'')) throw Error('Verifică variabilele Discord și APP_URL')
  db.exec('CREATE TABLE IF NOT EXISTS discord_roles(guild TEXT, rank TEXT, roleId TEXT, PRIMARY KEY(guild,rank), UNIQUE(guild,roleId))')
  for(const row of db.prepare('SELECT rank,roleId FROM discord_roles WHERE guild=?').all(guild)){
-   if(ranks.includes(row.rank) && !map[row.rank]) map[row.rank]=row.roleId
+   if(requiredRoles.includes(row.rank) && !map[row.rank]) map[row.rank]=row.roleId
  }
  const normalize=name=>name.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
  let nextSync=0
  async function resolveRoles(){
-   if(ranks.every(r=>valid(map[r])) || Date.now()<nextSync)return
+   if(requiredRoles.every(r=>valid(map[r])) || Date.now()<nextSync)return
    nextSync=Date.now()+60000
    const roles=await discord('/guilds/'+guild+'/roles',{headers:{Authorization:'Bot '+bot}})
-   for(const rank of ranks){
+   for(const rank of requiredRoles){
      if(valid(map[rank]))continue
      const hits=roles.filter(r=>!r.managed && [rank,serverNames[rank]].filter(Boolean).some(name=>normalize(r.name)===normalize(name)))
      if(hits.length!==1 || !valid(hits[0].id) || Object.values(map).includes(hits[0].id)){
@@ -95,29 +102,56 @@ function install(app,db,env=process.env){
    }
    db.prepare('UPDATE users SET role=?,org=? WHERE id=? AND (role IS NOT ? OR org IS NOT ?)').run(p.role,p.org,row.id,p.role,p.org)
    req.session.user={...row,...p}
-   const org=p.org
    if(req.method!=='GET' && req.method!=='HEAD'){
-     if((/^\/sputnik/i.test(req.path)&&org!=='sputnik')||(/^\/(bratva|hack-leaderboard)/i.test(req.path)&&org!=='bratva'))return res.sendStatus(403)
+     if((/^\/sputnik/i.test(req.path)&&!p.manage.includes('sputnik'))||(/^\/(bratva|hack-leaderboard)/i.test(req.path)&&!p.manage.includes('bratva')))return res.sendStatus(403)
    }
    next()
  }))
- app.post('/auth/cnp',(req,res)=>{
+ const attempts=new Map()
+ app.post('/auth/cnp',wrap(async(req,res)=>{
    const p=req.pending,cnp=req.body?.cnp
    if(!p)return res.sendStatus(403)
    if(typeof cnp!=='string'||! /^[1-9]\d{0,11}$/.test(cnp))return res.status(400).send('Introdu un CNP FiveM valid.')
-   const exists=db.prepare("SELECT 1 FROM users WHERE ltrim(trim(cnp),'0')=? OR discordId=?").get(cnp,p.discordId)
+   const accounts=db.prepare("SELECT id,username,password,org,discordId FROM users WHERE ltrim(trim(cnp),'0')=?").all(cnp)
+   const exists=accounts.length>0
+   if(accounts.some(r=>r.discordId||r.org==='service')||accounts.length>1)
+     return res.status(422).send('CNP rezervat sau deja asociat. Contactează conducerea pentru verificare.')
+   if(req.body.oldPassword){
+     const keys=['user:'+p.discordId,'cnp:'+cnp]
+     const now=Date.now()
+     for(const [k,v] of attempts)if(v.until<=now)attempts.delete(k)
+     if(keys.some(k=>attempts.get(k)?.count>=5))return res.status(429).send('Prea multe încercări. Încearcă din nou în 15 minute sau așteaptă aprobarea.')
+     for(const k of keys){
+       const entry=attempts.get(k)||{count:0,until:now+900000}
+       entry.count++;attempts.set(k,entry)
+     }
+     const old=accounts[0]
+     if(!old||typeof req.body.oldPassword!=='string'||req.body.oldPassword.length>256||old.username!==req.body.oldUsername||
+        !old.password||!await require('bcrypt').compare(req.body.oldPassword,old.password))
+       return res.status(401).send('Nu am putut verifica datele vechi. Poți aștepta aprobarea conducerii.')
+     const linked=db.transaction(()=>{
+       if(lookup.get(p.discordId))return false
+       const changed=db.prepare("UPDATE users SET discordId=?,org=?,role=? WHERE id=? AND discordId IS NULL AND password=? AND ltrim(trim(cnp),'0')=? AND COALESCE(org,'bratva')!='service'").run(p.discordId,p.org,p.role,old.id,old.password,cnp)
+       if(!changed.changes)return false
+       db.prepare('DELETE FROM discord_claims WHERE discordId=? OR cnp=?').run(p.discordId,cnp)
+       return true
+     }).immediate()
+     if(!linked)return res.status(422).send('Cont deja asociat. Reia conectarea.')
+     expires=0
+     return res.send('OK')
+   }
    const roster=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().filter(t=>/^(bratva|sputnik\d*|service)$/.test(t.name))
    if(exists||roster.some(t=>db.prepare("SELECT 1 FROM "+t.name+" WHERE ltrim(trim(cnp),'0')=?").get(cnp))){
      if(!lookup.get(p.discordId)){
        db.prepare('INSERT OR REPLACE INTO discord_claims(discordId,cnp,org) VALUES (?,?,?)').run(p.discordId,cnp,p.org)
      }
-     return res.status(409).send('CNP existent. Am trimis cererea conducerii pentru verificare. După aprobare, conectează-te din nou.')
+     return res.status(409).json({legacy:exists,message:'Cererea a fost trimisă conducerii. După aprobare, reconectează-te cu Discord.'})
    }
    db.prepare('DELETE FROM discord_claims WHERE discordId=?').run(p.discordId)
    db.prepare("INSERT INTO users(username,password,role,org,cnp,discordId) VALUES (?,'',?,?,?,?)").run('dc_'+p.discordId,p.role,p.org,cnp,p.discordId)
    expires=0
    res.send('OK')
- })
+ }))
  app.get('/me',(req,res)=>res.json(req.session.user||null))
  db.exec('CREATE TABLE IF NOT EXISTS discord_claims(discordId TEXT PRIMARY KEY,cnp TEXT,org TEXT)')
  // Bootstrap an existing leader only for an operator-verified, pending claim.
@@ -145,15 +179,20 @@ function install(app,db,env=process.env){
    try{console.log('Verified leader migration:',migrate.immediate())}
    catch{console.error('Leader migration rolled back')}
  }
- const leader=(req,res,next)=>req.session.discordId && req.session.user?.role==='leader'?next():res.sendStatus(403)
+ const leader=(req,res,next)=>req.session.discordId && req.session.user?.manage?.length?next():res.sendStatus(403)
  const roster=require('./roster')(db)
+ db.exec('CREATE TABLE IF NOT EXISTS sputnik_hidden(discordId TEXT PRIMARY KEY, name TEXT, hiddenBy TEXT)')
+ function visible(members){
+   const hidden=new Set(db.prepare('SELECT discordId FROM sputnik_hidden').all().map(r=>r.discordId))
+   return members.filter(m=>m.rosterOrg && !(m.rosterOrg==='sputnik'&&hidden.has(m.id)))
+ }
  let list,expires=0,inflight
  async function refresh(){
    if(inflight)return inflight
    if(Date.now()<expires)return
    inflight=(async()=>{
      await resolveRoles()
-     if(!ranks.every(r=>valid(map[r])))throw Error('Missing Discord roles')
+     if(!requiredRoles.every(r=>valid(map[r])))throw Error('Missing Discord roles')
      let after='0',members=[]
      for(;;){
        const page=await discord('/guilds/'+guild+'/members?limit=1000&after='+after,{headers:{Authorization:'Bot '+bot}})
@@ -164,7 +203,8 @@ function install(app,db,env=process.env){
        after=page.at(-1).user.id
      }
      const next=members.filter(m=>m.rank)
-     roster.sync(next)
+     roster.sync(visible(next),members.length>0)
+     for(const m of next)db.prepare('UPDATE discord_claims SET org=? WHERE discordId=? AND org<>?').run(m.org,m.id,m.org)
      list=next
      expires=Date.now()+30000
    })().catch(err=>{
@@ -184,7 +224,7 @@ function install(app,db,env=process.env){
    res.set('Cache-Control','no-store')
    res.set('X-Discord-Sync',list?'ok':'cached')
    if(req.method==='POST'){
-     if(req.session.user.role!=='leader'||req.session.user.org!==org)return res.sendStatus(403)
+     if(!req.session.user.manage.includes(org))return res.sendStatus(403)
      const revision=roster.save(org,req.body,req.get('X-Roster-Version'))
      if(!revision)return res.status(409).send('Lista s-a schimbat. Reîncarcă pagina înainte de salvare.')
      res.set('X-Roster-Version',revision)
@@ -193,19 +233,38 @@ function install(app,db,env=process.env){
    res.set('X-Roster-Version',roster.revision(org))
    next()
  })
- app.get('/discord-directory',leader,wrap(async(req,res)=>{
-   const org=req.session.user.org
+ app.get('/sputnik-hidden',leader,(req,res)=>{
+   if(!req.session.user.manage.includes('sputnik'))return res.sendStatus(403)
+   res.json(db.prepare('SELECT discordId,name FROM sputnik_hidden ORDER BY name').all())
+ })
+ app.post('/sputnik-hidden',leader,wrap(async(req,res)=>{
+   const {id,hide}=req.body
+   if(!valid(id)||typeof hide!=='boolean')return res.sendStatus(400)
+   if(!(await profile(req.session.discordId,true))?.manage.includes('sputnik'))return res.sendStatus(403)
    await refresh()
    if(!list)return res.sendStatus(503)
-   const claims=db.prepare('SELECT * FROM discord_claims WHERE org=?').all(org)
-   res.json(list.filter(m=>m.org===org).map(m=>({...m,cnp:lookup.get(m.id)?.cnp,claim:claims.find(r=>r.discordId===m.id)?.cnp})))
+   const member=list.find(m=>m.id===id&&m.rosterOrg==='sputnik')
+   if(hide&&!member)return res.sendStatus(409)
+   db.transaction(()=>{
+     if(hide)db.prepare('INSERT OR REPLACE INTO sputnik_hidden VALUES (?,?,?)').run(id,member.name,req.session.discordId)
+     else db.prepare('DELETE FROM sputnik_hidden WHERE discordId=?').run(id)
+     roster.sync(visible(list),true)
+   }).immediate()
+   res.sendStatus(200)
+ }))
+ app.get('/discord-directory',leader,wrap(async(req,res)=>{
+   const manage=req.session.user.manage
+   await refresh()
+   if(!list)return res.sendStatus(503)
+   const claims=db.prepare('SELECT * FROM discord_claims').all()
+   res.json(list.filter(m=>manage.includes(m.org)&&(m.rosterOrg||claims.some(c=>c.discordId===m.id))).map(m=>({...m,cnp:lookup.get(m.id)?.cnp,claim:claims.find(r=>r.discordId===m.id)?.cnp})))
  }))
  app.post('/discord-claims',leader,wrap(async(req,res)=>{
    const {id,cnp,approve}=req.body
-   const org=req.session.user.org
+   const org=db.prepare('SELECT org FROM discord_claims WHERE discordId=?').get(id)?.org
    if(!valid(id)||id===req.session.discordId||typeof cnp!=='string')return res.sendStatus(400)
    const reviewer=await profile(req.session.discordId,true)
-   if(reviewer?.org!==org||reviewer.role!=='leader')return res.sendStatus(403)
+   if(!reviewer?.manage.includes(org))return res.sendStatus(403)
    if(approve===true && (await profile(id,true))?.org!==org)return res.sendStatus(403)
    const claim=db.prepare('SELECT * FROM discord_claims WHERE discordId=? AND cnp=? AND org=?').get(id,cnp,org)
    if(!claim||lookup.get(id))return res.sendStatus(409)

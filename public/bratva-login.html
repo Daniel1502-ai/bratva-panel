@@ -12,7 +12,12 @@ button,input,.btn{display:block;padding:17px;width:100%;border:0;border-radius:1
 <main><small id="step">Acces membri</small>
 <section id="login"><h1>Bine ai revenit.</h1><p>Folosește contul de Discord cu care ai intrat pe serverul organizației.</p><a class="btn" href="/auth/discord">Continuă cu Discord &nbsp; ↗</a></section>
 <form hidden><h1>Identifică-ți personajul.</h1><p>Introdu doar CNP-ul din FiveM. Nu introduce date personale reale.</p>
-<label>CNP personaj<input required inputmode="numeric" pattern="[1-9][0-9]{0,11}" maxlength="12" placeholder="Ex. 1234"></label><button>Finalizează înregistrarea</button></form>
+<label>CNP personaj<input id="cnp" required inputmode="numeric" pattern="[1-9][0-9]{0,11}" maxlength="12" placeholder="Ex. 1234"></label>
+<div id="legacy" hidden><p>Ai avut cont în panel? Confirmă datele vechi pentru a păstra istoricul. Dacă nu le mai știi, așteaptă aprobarea conducerii.</p>
+<label>Utilizatorul vechi din panel<input id="oldUser" autocomplete="username" maxlength="128"></label>
+<label>Parola veche din panel<input id="oldPass" type="password" maxlength="256" autocomplete="current-password"></label>
+<p>Nu introduce parola Discord.</p></div>
+<button>Finalizează înregistrarea</button></form>
 <p id="error" role="alert"></p><footer id="foot">Accesul depinde de rolurile tale de pe Discord.</footer></main>
 <script>
 const q=new URLSearchParams(location.search),form=document.querySelector('form'),local=location.protocol==='file:',msg=document.querySelector('#error')
@@ -24,13 +29,28 @@ if(q.has('cnp')){
 }
 if(q.has('error')) msg.textContent=q.get('error')==='role'?'Nu ai un rol eligibil pe server.':'Conectarea a expirat sau a fost anulată.'
 if(local) document.querySelector('.btn').href='?cnp=1'
+const cnp=document.querySelector('#cnp'),legacy=document.querySelector('#legacy'),oldUser=document.querySelector('#oldUser'),oldPass=document.querySelector('#oldPass'),submit=form.querySelector('button')
+cnp.oninput=()=>{legacy.hidden=true;oldUser.value=oldPass.value='';msg.textContent='';submit.textContent='Finalizează înregistrarea'}
 form.onsubmit=async e=>{
  e.preventDefault()
  if(local){msg.textContent='Previzualizare • Datele nu se salvează.';return}
  try{
- const r=await fetch('/auth/cnp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cnp:form.querySelector('input').value})})
+ const payload={cnp:cnp.value}
+ if(!legacy.hidden){
+   if(!oldUser.value.trim()||!oldPass.value){msg.textContent='Completează datele contului vechi sau așteaptă aprobarea.';return}
+   payload.oldUsername=oldUser.value.trim();payload.oldPassword=oldPass.value
+ }
+ submit.disabled=true
+ const r=await fetch('/auth/cnp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
  if(r.ok)location.replace('/dashboard')
+ else if(r.status===409 && r.headers.get('content-type')?.includes('application/json')){
+   const data=await r.json()
+   legacy.hidden=!data.legacy
+   if(data.legacy)submit.textContent='Asociază contul vechi'
+   msg.textContent=data.message
+ }
  else msg.textContent=r.status===403?'Reia conectarea din /login.':await r.text()
  }catch{msg.textContent='Conexiune întreruptă. Încearcă din nou.'}
+ finally{submit.disabled=false;oldPass.value=''}
 }
 </script></html>

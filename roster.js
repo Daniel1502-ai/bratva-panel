@@ -47,8 +47,8 @@ module.exports=function createRoster(db){
     })
     rows.forEach((r,i)=>stmts[org==='bratva'?0:Math.floor(i/35)].run(...keys.map(k=>r[k])))
   }
-  const sync=db.transaction(members=>{
-    if(!members.length||new Set(members.map(m=>m.id)).size!==members.length)throw Error('Incomplete Discord roster')
+  const sync=db.transaction((members,complete)=>{
+    if((!complete&&!members.length)||new Set(members.map(m=>m.id)).size!==members.length)throw Error('Incomplete Discord roster')
     const before={bratva:read('bratva'),sputnik:read('sputnik')}
     const history=new Map(db.prepare('SELECT * FROM roster_history').all().map(r=>[r.discordId,JSON.parse(r.detail)]))
     const manual=[],seen=new Set(),result={bratva:[],sputnik:[]}
@@ -108,5 +108,5 @@ module.exports=function createRoster(db){
     write(org,output)
     return hash(output)
   })
-  return {sync:members=>sync.immediate(members),revision:org=>hash(read(org)),save:(...args)=>save.immediate(...args)}
+  return {sync:(members,complete=false)=>sync.immediate(members,complete),revision:org=>hash(read(org)),save:(...args)=>save.immediate(...args)}
 }

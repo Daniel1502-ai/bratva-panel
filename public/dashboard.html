@@ -527,7 +527,7 @@
   <a class="card" href="/admin" id="adminCard" style="display:none">
     <div class="card-icon">🛡</div>
     <div class="card-title">Admin Panel</div>
-    <div class="card-desc">Gestionează conturile membrilor, schimbă roluri și administrează accesul în panel.</div>
+    <div class="card-desc">Verifică membrii Discord și aprobă asocierea conturilor vechi.</div>
     <div class="card-footer">
       <div class="card-action">Deschide</div>
       <div class="card-arrow">→</div>
@@ -549,7 +549,7 @@ async function init(){
   document.getElementById("statRole").textContent = user.role === "leader" ? "Lider" : "Membru";
 
   // Show admin links only for leaders
-  if(user.role && user.role.toLowerCase() === "leader"){
+  if(user.manage?.length || user.role === "leader"){
     document.getElementById("adminLink").style.display = "";
     document.getElementById("adminCard").style.display = "";
   }
@@ -560,8 +560,8 @@ async function init(){
     const bratva = await rb.json();
     const sputnik = await rs.json();
 
-    const bCount = bratva.filter(r => r.nume && r.nume.trim() !== "").length;
-    const sCount = sputnik.filter(r => r.nume && r.nume.trim() !== "").length;
+    const bCount = bratva.filter(r => r.discordId && !r.retired).length;
+    const sCount = sputnik.filter(r => r.discordId).length;
 
     document.getElementById("statBratva").textContent = bCount;
     document.getElementById("statSputnik").textContent = sCount;

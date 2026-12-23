@@ -422,6 +422,7 @@
     </div>
   </div>
 
+  <details id="hiddenRoster" hidden style="margin:15px 0"><summary style="cursor:pointer">Membri excluși din tabel</summary><div id="hiddenRows"></div></details>
   <div class="sputnik-toolbar">
     <div class="toolbar-note" id="memberCount">0 membri afișați</div>
   </div>
@@ -430,7 +431,7 @@
 <input id="rosterSearch" type="search" aria-label="Caută în tabel" placeholder="Nume, grad sau CNP" oninput="filterRoster()" style="color:inherit;background:#14151b;border:1px solid #ffffff24;border-radius:8px;padding:10px 14px;max-width:100%">
 <select id="rosterSource" aria-label="Sursa datelor" onchange="filterRoster()" style="background:#14151b;color:inherit;padding:10px;border:1px solid #ffffff24;border-radius:8px"><option value="">Toți</option><option value="discord">Discord</option><option value="manual">Manual</option><option value="pending">Discord fără CNP</option></select>
 <span id="rosterTotals"></span></div>
-<div class="table-wrap">
+<div class="table-wrap" style="overflow-x:auto">
     <table>
       <thead>
         <tr>
@@ -489,7 +490,7 @@ async function init(){
   user = await res.json();
   if(!user){ location.href="/login"; return; }
   document.getElementById("navUsername").textContent = user.username;
-  if(user.role && (user.role.toLowerCase() === "leader" && user.org==="sputnik")){
+  if(isSputnikLeader()){
     document.getElementById("adminLink").style.display = "";
     document.getElementById("addRowBtn").style.display = "";
   }
@@ -498,7 +499,7 @@ async function init(){
 }
 
 function isSputnikLeader(){
-  return user && (user.role === "leader" && user.org==="sputnik");
+  return user && (user.manage?.includes('sputnik') ?? (user.role === "leader" && user.org==="sputnik"));
 }
 
 function readSputnikDraft(){
@@ -580,12 +581,43 @@ function collectData(){
   return data;
 }
 
+async function showHidden(){
+  if(!isSputnikLeader())return
+  const res=await fetch('/sputnik-hidden',{cache:'no-store'})
+  if(!res.ok)return
+  const records=await res.json()
+  const box=document.querySelector('#hiddenRows')
+  box.replaceChildren()
+  document.querySelector('#hiddenRoster').hidden=!records.length
+  for(const record of records){
+    const line=document.createElement('p'),btn=document.createElement('button')
+    line.textContent=record.name+' · '+record.discordId+' '
+    btn.className='btn-secondary'
+    btn.textContent='Restabilește'
+    btn.onclick=()=>setHidden(record.discordId,false,record.name)
+    line.append(btn);box.append(line)
+  }
+}
+async function setHidden(id,hide,name){
+  if(hasUnsavedSputnikChanges)return alert('Salvează modificările din tabel înainte de a continua.')
+  if(!confirm(hide?'Scoți '+name+' din tabel? Gradul Discord și istoricul rămân intacte.':'Restabilești '+name+' dacă are rolurile necesare?'))return
+  try{
+    const res=await fetch('/sputnik-hidden',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,hide})})
+    if(!res.ok)throw Error()
+    await load()
+    showToast(hide?'Membru exclus din tabel':'Excludere anulată')
+  }catch{showToast('Operația nu a reușit. Reîncarcă pagina.')}
+}
 function deleteRow(rowIndex){
   const currentData = collectData();
   if(rowIndex < 0 || rowIndex >= currentData.length) return;
+  const member=currentData[rowIndex]
+  if(member.discordId)return setHidden(member.discordId,true,member.nume)
+  if(member.nume&&!confirm('Ștergi rândul manual pentru '+member.nume+'?'))return
   currentData.splice(rowIndex, 1);
   createRows(currentData);
   queueSputnikDraftSave();
+  showToast('Rând eliminat. Apasă Salvează pentru confirmare.')
 }
 
 function addRow(){
@@ -667,7 +699,7 @@ function filterRoster(){
 function createRows(data=[]){
   const tbody = document.getElementById("tableBody");
   let html = "";
-  const isLeader = (user.role === "leader" && user.org==="sputnik");
+  const isLeader = isSputnikLeader();
 
   const filled = data.filter(d => d.nume && d.nume.trim() !== "");
   const empty  = data.filter(d => !d.nume || d.nume.trim() === "");
@@ -719,7 +751,7 @@ function createRows(data=[]){
   tbody.querySelectorAll("tr").forEach((row, index) => {
     const td = document.createElement("td");
     td.style.textAlign = "center";
-    if(isLeader && !row.dataset.discordId){
+    if(isLeader){
       td.innerHTML = `<div class="action-cell"><button class="btn-delete" onclick="deleteRow(${index})">Șterge</button></div>`;
     } else {
       td.innerHTML = `<span style="color:var(--muted)">â€”</span>`;
@@ -742,6 +774,7 @@ function createRows(data=[]){
 }
 
 async function load(){
+  showHidden().catch(()=>{})
   const res = await fetch("/sputnik-all");
   const data = await res.json();
   rosterVersion=res.headers.get('X-Roster-Version')||''
