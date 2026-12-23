@@ -1,3 +1,4 @@
+const {deletion}=require('./panel-notifications')
 const {randomBytes}=require('node:crypto')
 const ranks=['Pakhan','Spetsnaz','Sovetnik','Brigadir','Obshchak','Vor V Zakone','Lider Sputnik','Knyaz','Polkovnik','Shestyorka','Svyaznoi','Krysha']
 const serverNames={
@@ -245,8 +246,10 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
    res.set('X-Discord-Sync',list?'ok':'cached')
    if(req.method==='POST'){
      if(org==='sputnik' ? !req.session.user.editSputnik : !req.session.user.manage.includes(org))return res.sendStatus(403)
-     const revision=roster.save(org,req.body,req.get('X-Roster-Version'))
+     const audit={}
+     const revision=roster.save(org,req.body,req.get('X-Roster-Version'),audit)
      if(!revision)return res.status(409).send('Lista s-a schimbat. Reîncarcă pagina înainte de salvare.')
+     if(audit.removed)notifyPanel('admin',org,'Ștergere din tabel',deletion(req,'Rânduri manuale eliminate: '+audit.removed))
      res.set('X-Roster-Version',revision)
      return res.send('OK')
    }
@@ -295,11 +298,13 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
    if(!list)return res.sendStatus(503)
    const member=list.find(m=>m.id===id&&m.rosterOrg==='sputnik')
    if(hide&&!member)return res.sendStatus(409)
+   let removed=false
    db.transaction(()=>{
-     if(hide)db.prepare('INSERT OR REPLACE INTO sputnik_hidden VALUES (?,?,?)').run(id,member.name,req.session.discordId)
+     if(hide)removed=db.prepare('INSERT OR IGNORE INTO sputnik_hidden VALUES (?,?,?)').run(id,member.name,req.session.discordId).changes>0
      else db.prepare('DELETE FROM sputnik_hidden WHERE discordId=?').run(id)
      roster.sync(visible(list),true)
    }).immediate()
+   if(removed)notifyPanel('admin','sputnik','Membru exclus din tabel',deletion(req,'Membru: <@'+id+'>'))
    res.sendStatus(200)
  }))
  app.get('/discord-directory',leader,wrap(async(req,res)=>{

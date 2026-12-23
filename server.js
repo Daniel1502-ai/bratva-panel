@@ -41,6 +41,7 @@ async function notifyDiscord(embed){
 }
 
 db.pragma("journal_mode = WAL");
+const {deletion}=require('./panel-notifications')
 const notifyPanel=require('./panel-notifications').createNotifications(db)
 
 app.use(express.json());
@@ -492,7 +493,7 @@ app.patch("/tasks/:id", requireRole("leader"), (req, res) => {
 
 app.delete("/tasks/:id", requireRole("leader"), (req, res) => {
     if(db.prepare("DELETE FROM tasks WHERE id=? AND org=?").run(req.params.id,req.session.user.org).changes)
-      notifyPanel('admin',req.session.user.org,'Task șters','Task #'+Number(req.params.id))
+      notifyPanel('admin',req.session.user.org,'Task șters',deletion(req,'Task #'+Number(req.params.id)))
     res.send("OK");
 });
 
@@ -594,7 +595,7 @@ app.patch("/amenzi-data/:id/platita", requireAuth, fineScope, (req, res) => {
 
 app.delete("/amenzi-data/:id", requireAuth, fineScope, (req, res) => {
     if(!db.prepare('DELETE FROM amenzi WHERE id=? AND org=?').run(req.params.id,req.fineOrg).changes)return res.sendStatus(404);
-    notifyPanel('admin',req.fineOrg,'Amendă ștearsă','Amenda #'+Number(req.params.id))
+    notifyPanel('admin',req.fineOrg,'Amendă ștearsă',deletion(req,'Amenda #'+Number(req.params.id)))
     res.send("OK");
 });
 
@@ -782,7 +783,7 @@ app.delete("/invoiri/:id", requireAuth, (req, res) => {
     if (!row) return res.status(404).send("Inexistent");
     if (row.userId !== u.id && u.role.toLowerCase() !== 'leader') return res.status(403).send("Interzis");
     db.prepare('DELETE FROM invoiri WHERE id=?').run(req.params.id);
-    notifyPanel('admin',row.org,'Învoire ștearsă','Învoirea #'+row.id)
+    notifyPanel('admin',row.org,'Învoire ștearsă',deletion(req,'Învoirea #'+row.id))
     res.send("OK");
 });
 
@@ -811,7 +812,8 @@ app.post("/sputnik-create-page", requireRole("leader"), (req, res) => {
 app.delete("/sputnik-page/:n", requireRole("leader"), (req, res) => {
     const n = parseInt(req.params.n);
     if (n <= 2) return res.status(400).send("Paginile 1 și 2 nu pot fi șterse.");
-    db.prepare("DELETE FROM sputnik_pages WHERE page_num=?").run(n);
+    if(db.prepare("DELETE FROM sputnik_pages WHERE page_num=?").run(n).changes)
+      notifyPanel('admin','sputnik','Pagină ștearsă',deletion(req,'Pagina #'+n))
     res.send("OK");
 });
 
@@ -1005,7 +1007,8 @@ app.post('/hack-leaderboard', requireAuth, (req, res) => {
 
 app.delete('/hack-leaderboard', requireAuth, (req, res) => {
     if(req.session.user?.role !== 'leader') return res.status(403).json({ error: 'Interzis' });
-    db.prepare(`DELETE FROM hack_leaderboard`).run();
+    const removed=db.prepare('DELETE FROM hack_leaderboard').run().changes
+    if(removed)notifyPanel('admin','bratva','Clasament Hack șters',deletion(req,'Rezultate eliminate: '+removed))
     res.json({ ok: true });
 });
 

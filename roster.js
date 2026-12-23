@@ -107,7 +107,7 @@ module.exports=function createRoster(db){
       if(hash(before[org])!==hash(result[org]))write(org,result[org])
     }
   })
-  const save=db.transaction((org,body,revision)=>{
+  const save=db.transaction((org,body,revision,audit)=>{
     const rows=read(org)
     if(!Array.isArray(body)||revision!==hash(rows))return false
     const managed=new Map(rows.filter(r=>r.discordId).map(r=>[r.discordId,r]))
@@ -124,6 +124,10 @@ module.exports=function createRoster(db){
       output.push(r)
     }
     if(managed.size)return false
+    if(audit){
+      const count=entries=>entries.filter(e=>!e.discordId&&(e.nume.trim()||e.cnp.trim()||e.telefon.trim())).length
+      audit.removed=Math.max(0,count(rows)-count(output))
+    }
     write(org,output)
     return hash(output)
   })

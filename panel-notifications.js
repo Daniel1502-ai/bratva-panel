@@ -15,6 +15,12 @@ function payload(route,org,title,details,ping){
      description:String(details).slice(0,1800),timestamp:new Date().toISOString()}]
  }
 }
+function deletion(req,details){
+ const {user,discordId}=req.session
+ const name=String(user.displayName||user.username||'').replace(/[\x00-\x1f<>@*_~\x60|\[\]\\]/g,' ').trim().slice(0,90)
+ const account=valid(discordId)?' · <@'+discordId+'>':''
+ return details+'\n**Șters de:** '+(name||'Cont #'+user.id)+account
+}
 function createNotifications(db,env=process.env,request=fetch){
  const api='https://discord.com/api/v10'
  const headers={Authorization:'Bot '+env.DISCORD_BOT_TOKEN,'Content-Type':'application/json'}
@@ -66,4 +72,4 @@ function createNotifications(db,env=process.env,request=fetch){
    }catch{console.warn('Discord panel: notificare nesalvată')}
  }
 }
-module.exports={createNotifications,channelFor,payload}
+module.exports={deletion,createNotifications,channelFor,payload}
