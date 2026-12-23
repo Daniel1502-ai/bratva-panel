@@ -90,7 +90,7 @@ function install(app,db,{guild,bot,map,discord,channelId,rosterMember}){
  }
  app.get('/zone-calendar',async(req,res)=>{
    res.set('Cache-Control','no-store')
-   if(!req.session.discordId||!req.session.user||req.session.user.org==='service')return res.sendStatus(403)
+   if(!req.session.discordId||!req.session.user||(req.session.user.org==='service'&&!(req.session.user.siteManager&&req.query.id===req.session.discordId&&req.query.org===req.session.user.rosterOrg)))return res.sendStatus(403)
    const {id,org,month}=req.query
    if(typeof id!=='string'||!/^\d{17,20}$/.test(id)||!['bratva','sputnik'].includes(org)||typeof month!=='string'||!/^20\d\d-(0[1-9]|1[0-2])$/.test(month))return res.sendStatus(400)
    const today=localDate.format(new Date())

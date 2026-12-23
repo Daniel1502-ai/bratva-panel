@@ -251,6 +251,29 @@ function install(app,db,env=process.env){
    res.set('X-Roster-Version',roster.revision(org))
    next()
  })
+ app.get('/my-profile',async(req,res)=>{
+   res.set('Cache-Control','private, no-store')
+   const u=req.session.user
+   if(!u)return res.sendStatus(401)
+   const id=req.session.discordId
+   if(!id){
+     if(u.org!=='service')return res.sendStatus(403)
+     const staff=u.cnp?db.prepare('SELECT nume,grad,telefon FROM service WHERE cnp=?').get(u.cnp):null
+     return res.json({name:staff?.nume||u.username,org:'service',rank:staff?.grad||(u.role==='leader'?'Lider':'Membru'),cnp:u.cnp,phone:staff?.telefon})
+   }
+   const org=u.rosterOrg
+   let row
+   if(org==='bratva'||org==='sputnik'){
+     await refresh()
+     const tables=org==='bratva'?['bratva']:db.prepare('SELECT page_num FROM sputnik_pages ORDER BY page_num').all().map(({page_num:n})=>Number(n)===1?'sputnik':'sputnik'+Number(n))
+     for(const table of tables){
+       row=db.prepare('SELECT nume,telefon FROM '+table+' WHERE discordId=?').get(id)
+       if(row)break
+     }
+   }
+   res.json({name:row?.nume||u.displayName,discordName:u.displayName,org,rank:u.rank,cnp:u.cnp,phone:row?.telefon,
+     attendanceId:row?id:null,siteManager:u.siteManager})
+ })
  require('./zone-calendar').install(app,db,{
    guild,bot,map,discord,channelId:env.DISCORD_ZONE_CHANNEL_ID,
    rosterMember:async(id,org)=>{

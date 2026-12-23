@@ -16,6 +16,57 @@ for(const el of document.querySelectorAll('.sb-icon,.sb-user-icon,.hub .card-ico
  const key=Object.keys(paths).find(x=>url.includes(x))
  el.innerHTML='<svg width="21" height="21" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+(paths[key]||paths.dashboard)+'"/></svg>'
 }
+const account=document.querySelector('.sidebar .sb-user')
+if(account){
+ account.tabIndex=0
+ account.setAttribute('role','button')
+ account.setAttribute('aria-haspopup','dialog')
+ account.setAttribute('aria-label','Deschide profilul meu')
+ account.title='Profilul meu'
+ const label=account.querySelector('.sb-user-label')
+ if(label)label.textContent='Profilul meu'
+ account.addEventListener('click',openMine)
+ account.addEventListener('keydown',e=>{
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();openMine()}
+ })
+}
+async function openMine(){
+ if(document.getElementById('myProfile'))return
+ const sheet=document.createElement('dialog')
+ sheet.className='member-sheet with-calendar my-profile'
+ sheet.id='myProfile'
+ sheet.setAttribute('aria-label','Profilul meu')
+ sheet.innerHTML='<div class="profile-columns"><section class="profile-data"><div class="eyebrow">Profilul meu</div><h2>Se încarcă…</h2></section><section class="zone-cal"></section></div><button type="button">Închide</button>'
+ const info=sheet.querySelector('.profile-data'),cal=sheet.querySelector('.zone-cal')
+ sheet.querySelector('button').onclick=()=>sheet.close()
+ sheet.onclose=()=>{sheet.remove();account.focus()}
+ document.body.append(sheet)
+ sheet.showModal()
+ try{
+   const res=await fetch('/my-profile',{cache:'no-store'})
+   if(!res.ok||res.redirected)throw Error()
+   const data=await res.json()
+   if(!sheet.open)return
+   info.querySelector('h2').textContent=data.name||'Membru'
+   const fields=[['Organizație',({bratva:'Bratva',sputnik:'Sputnik',service:'Service'})[data.org]||'Fără organizație'],['Grad',data.rank],['CNP FiveM',data.cnp],['Telefon',data.phone]]
+   if(data.discordName)fields.push(['Discord',data.discordName])
+   if(data.siteManager&&data.rank!=='Manager Site')fields.push(['Acces','Manager Site'])
+   for(const [key,value] of fields){
+     const line=document.createElement('p'),v=document.createElement('b')
+     v.textContent=value||'—'
+     line.append(key,v)
+     info.append(line)
+   }
+   if(data.attendanceId)calendar(cal,data.attendanceId,data.org)
+   else{
+     cal.innerHTML='<div class="eyebrow">Prezențe</div><div class="cal-status"></div>'
+     cal.lastElementChild.textContent=data.org==='service'?'Prezențele de zonă sunt disponibile pentru Bratva și Sputnik.':'Calendarul este disponibil după includerea în tabelul Bratva sau Sputnik.'
+   }
+ }catch{
+   info.querySelector('h2').textContent='Profil indisponibil'
+   cal.textContent='Verifică sesiunea și redeschide profilul.'
+ }
+}
 const tbody=document.querySelector('[data-roster] #tableBody')
 if(!tbody)return
 const read=cell=>cell?.querySelector('input,select')?.value??cell?.textContent.trim()??''
@@ -25,6 +76,13 @@ function calendar(box,id,org){
  let [year,month]=today.split('-').map(Number)
  let version=0
  box.innerHTML='<div class="eyebrow">Prezență zonă</div><div class="cal-controls"><button type="button" aria-label="Luna anterioară">‹</button><select aria-label="Lună"></select><select aria-label="An"></select><button type="button" aria-label="Luna următoare">›</button></div><div class="cal-grid"></div><div class="cal-key"><span class="present">Prezent</span><span class="absent">Absent</span><span class="leave">Învoire</span><span>Fără date</span></div><div class="cal-status" role="status"></div>'
+ const mine=box.closest('.my-profile')
+ if(mine){
+   const stats=document.createElement('div')
+   stats.className='my-totals'
+   stats.innerHTML='<div><strong data-count="present">—</strong>Prezențe</div><div><strong data-count="absent">—</strong>Absențe</div><div><strong data-count="leave">—</strong>Învoiri</div>'
+   box.querySelector('.cal-controls').after(stats)
+ }
  const [months,years]=box.querySelectorAll('select')
  const [prev,next]=box.querySelectorAll('button')
  const grid=box.querySelector('.cal-grid'),note=box.querySelector('.cal-status')
@@ -32,7 +90,10 @@ function calendar(box,id,org){
  const max=year+1
  for(let y=max;y>=2015;y--)years.add(new Option(y,y))
  const labels={present:'Prezent',absent:'Absent',leave:'Învoire'}
- function render(key,days){
+ function render(key,days,loaded=false){
+   for(const count of box.querySelectorAll('[data-count]')){
+     count.textContent=loaded?Object.values(days).filter(value=>value===count.dataset.count).length:'—'
+   }
    grid.replaceChildren()
    for(const name of ['Lu','Ma','Mi','Jo','Vi','Sâ','Du']){
      const el=document.createElement('span');el.textContent=name;grid.append(el)
@@ -66,7 +127,7 @@ function calendar(box,id,org){
      if(!res.ok)throw Error()
      const data=await res.json()
      if(seq!==version)return
-     render(key,data.days)
+     render(key,data.days,!data.note||Object.keys(data.days).length>0)
      note.textContent=data.note||(!Object.keys(data.days).length?'Nu există date pentru această lună.':'')
    }catch{if(seq===version)note.textContent='Calendar indisponibil. Redeschide fișa pentru a reîncerca.'}
  }

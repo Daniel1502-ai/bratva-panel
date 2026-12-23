@@ -141,3 +141,22 @@ body[data-roster] .sb-user-icon{font-size:0}
 .zone-cal .cal-status{margin-top:12px;font:500 12px/1.5 var(--face);color:#b4b1bd}
 .member-sheet.with-calendar>button{margin:0;width:100%;border-radius:0;border-top:1px solid #ffffff13;background:#1c1c22}
 @media(max-width:700px){.with-calendar .profile-columns{grid-template-columns:1fr}.profile-columns>section{padding:18px}.with-calendar .profile-data p{padding:7px 0;margin:0}.with-calendar .profile-data h2{margin:14px 0}.profile-columns .zone-cal{border:0;border-top:1px solid #ffffff16}}
+
+.sidebar .sb-user[role=button]{cursor:pointer;border-radius:10px;transition:background .16s}
+.sidebar .sb-user[role=button]:hover,.sidebar .sb-user[role=button]:focus-visible{background:#ff344919;outline-offset:-2px}
+.sidebar .sb-user[role=button] .sb-user-label{color:#ff737f}
+.my-profile .profile-data p b{text-align:right;max-width:65%;overflow-wrap:anywhere}
+.my-profile .profile-data p:nth-of-type(2) b{color:#ff7582}
+.my-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0 16px}
+.my-totals div{border:1px solid #ffffff0f;border-radius:10px;background:#1a1a20;padding:9px 4px;text-align:center;font:600 11px var(--face);color:#c6c4cd}
+.my-totals strong{display:block;font:700 26px/1.1 var(--display);margin-bottom:3px}
+.my-totals [data-count=present]{color:#74f6ac}
+.my-totals [data-count=absent]{color:#ff929d}
+.my-totals [data-count=leave]{color:#ffda6f}
+@media(max-width:740px){
+ .sidebar .sb-bottom:has(.sb-user[role=button]){display:flex;flex-direction:row;align-items:center;gap:0;flex-shrink:0}
+ .sidebar .sb-bottom .sb-user[role=button]{display:flex;width:48px;height:48px;justify-content:center;align-items:center;flex-direction:column;gap:1px;padding:0}
+ .sidebar .sb-user[role=button] .sb-user-info{display:none}
+ .sidebar .sb-user[role=button]:after{content:'Profil';font:600 10px var(--face)}
+ .sidebar .sb-user[role=button] .sb-user-icon{display:block}
+}
