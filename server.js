@@ -41,6 +41,7 @@ async function notifyDiscord(embed){
 }
 
 db.pragma("journal_mode = WAL");
+const notifyPanel=require('./panel-notifications').createNotifications(db)
 
 app.use(express.json());
 app.get("/bratva-login.zip", (req,res)=>res.sendStatus(404));
@@ -197,6 +198,7 @@ function checkExpiredTasks() {
 
     for (const task of expiredTasks) {
         updateTask.run(task.id);
+        notifyPanel('general',task.org,'⏰ Task expirat #'+task.id,task.title);
         if (task.assignedTo && task.assignedTo !== 'all') {
             const u = getUserByName.get(task.assignedTo);
             if (u && u.org===task.org) insertNotif.run(u.id, task.id, `⏰ Taskul "${task.title}" a expirat!`, u.org || 'bratva');
@@ -237,7 +239,7 @@ function isLeaderUser(user) {
 }
 
 ensureColumn('users','discordId TEXT')
-require('./discord').install(app,db)
+require('./discord').install(app,db,process.env,notifyPanel)
 app.use((req,res,next)=>{
  const u=req.session.user
  if(!u)return next()
@@ -455,10 +457,11 @@ app.post("/tasks", requireRole("leader"), (req, res) => {
 
     // Discord notification
     const priorityEmoji = priority === 'urgent' ? '🔴' : priority === 'high' ? '🟠' : '🟡';
-    const factionLabel = faction === 'sputnik' ? '⚡ Sputnik' : faction === 'service' ? '⚙️ Service' : '🔱 Bratva';
+    const factionLabel = userOrg === 'sputnik' ? '⚡ Sputnik' : userOrg === 'service' ? '⚙️ Service' : '🔱 Bratva';
     const assignedLabel = assigned === 'all' ? 'Toți membrii' : assigned;
     const deadlineLabel = deadlineVal ? deadlineVal.substring(0,10) : 'Fără termen';
-    notifyDiscord({
+    notifyPanel('general',userOrg,'📋 Task nou #'+taskId,title+'\nPrioritate: '+(priority||'normal')+' • Termen: '+deadlineLabel+'\n'+(assigned==='all'?'Pentru toți membrii':'Atribuire individuală · verifică panelul'));
+    if(userOrg==='service')notifyDiscord({
       title: `📋 Task Nou — ${title}`,
       color: priority === 'urgent' ? 0xe74c3c : priority === 'high' ? 0xe67e22 : 0xf1c40f,
       fields: [
@@ -478,12 +481,18 @@ app.post("/tasks", requireRole("leader"), (req, res) => {
 
 app.patch("/tasks/:id", requireRole("leader"), (req, res) => {
     const { status } = req.body;
-    db.prepare("UPDATE tasks SET status=? WHERE id=? AND org=?").run(status, req.params.id,req.session.user.org);
+    const org=req.session.user.org
+    const task=db.prepare('SELECT id,title,status FROM tasks WHERE id=? AND org=?').get(req.params.id,org)
+    if(!task)return res.sendStatus(404)
+    db.prepare("UPDATE tasks SET status=? WHERE id=? AND org=?").run(status, req.params.id,org);
+    if(task.status!==status&&['finalizat','anulat','expirat','activ'].includes(status))
+      notifyPanel('general',org,'📋 Task '+status+' #'+task.id,task.title)
     res.send("OK");
 });
 
 app.delete("/tasks/:id", requireRole("leader"), (req, res) => {
-    db.prepare("DELETE FROM tasks WHERE id=? AND org=?").run(req.params.id,req.session.user.org);
+    if(db.prepare("DELETE FROM tasks WHERE id=? AND org=?").run(req.params.id,req.session.user.org).changes)
+      notifyPanel('admin',req.session.user.org,'Task șters','Task #'+Number(req.params.id))
     res.send("OK");
 });
 
@@ -538,7 +547,8 @@ app.post("/amenzi-data", requireAuth, fineScope, (req, res) => {
     const amendaId = result.lastInsertRowid;
 
     // Notify the member
-    const u = db.prepare(`SELECT id FROM users WHERE cnp=? AND org=?`).get(cnp,userOrg);
+    const matches=db.prepare('SELECT id,discordId FROM users WHERE cnp=? AND org=?').all(cnp,userOrg)
+    const u=matches.length===1?matches[0]:null;
     if (u) {
         db.prepare(`INSERT INTO notifications (userId,amendaId,message,org) VALUES (?,?,?,?)`)
           .run(u.id, amendaId, `⚠️ Ai primit o amendă nouă!`, userOrg);
@@ -547,7 +557,14 @@ app.post("/amenzi-data", requireAuth, fineScope, (req, res) => {
     // Discord notification
     const factionLabelA = factionVal === 'sputnik' ? '⚡ Sputnik' : factionVal === 'service' ? '⚙️ Service' : '🔱 Bratva';
     const sumaFmt = parseInt(suma).toLocaleString('ro-RO') + '$';
-    notifyDiscord({
+    if(userOrg!=='service'){
+      const target=u?.discordId
+      const linked=target&&/^\d{17,20}$/.test(target)&&tables.some(t=>db.prepare('SELECT 1 FROM '+t+' WHERE cnp=? AND trim(nume)=? AND discordId=?').get(cnp,nume,target))
+      const summary='Sumă: '+parseInt(suma).toLocaleString('ro-RO')+' lei • Termen: '+termen
+      if(linked)notifyPanel('general',userOrg,'⚠️ Amendă nouă #'+amendaId,summary+'\nMotivul și detaliile sunt în panel.',target)
+      else notifyPanel('admin',userOrg,'⚠️ Amendă #'+amendaId+' fără tag','Verifică asocierea Discord a membrului în panel. '+summary)
+    }
+    if(userOrg==='service')notifyDiscord({
       title: `⚠️ Amendă Nouă`,
       color: 0xe74c3c,
       fields: [
@@ -566,12 +583,18 @@ app.post("/amenzi-data", requireAuth, fineScope, (req, res) => {
 });
 
 app.patch("/amenzi-data/:id/platita", requireAuth, fineScope, (req, res) => {
-    if(!db.prepare(`UPDATE amenzi SET status='platita' WHERE id=? AND org=?`).run(req.params.id,req.fineOrg).changes)return res.sendStatus(404);
+    const fine=db.prepare('SELECT id,status FROM amenzi WHERE id=? AND org=?').get(req.params.id,req.fineOrg)
+    if(!fine)return res.sendStatus(404)
+    if(fine.status!=='platita'){
+      db.prepare("UPDATE amenzi SET status='platita' WHERE id=? AND org=?").run(fine.id,req.fineOrg)
+      notifyPanel('general',req.fineOrg,'✅ Amendă achitată','Amenda #'+fine.id+' a fost marcată ca plătită.')
+    }
     res.send("OK");
 });
 
 app.delete("/amenzi-data/:id", requireAuth, fineScope, (req, res) => {
-    if(!db.prepare(`DELETE FROM amenzi WHERE id=? AND org=?`).run(req.params.id,req.fineOrg).changes)return res.sendStatus(404);
+    if(!db.prepare('DELETE FROM amenzi WHERE id=? AND org=?').run(req.params.id,req.fineOrg).changes)return res.sendStatus(404);
+    notifyPanel('admin',req.fineOrg,'Amendă ștearsă','Amenda #'+Number(req.params.id))
     res.send("OK");
 });
 
@@ -749,6 +772,7 @@ app.post("/invoiri", requireAuth, async (req, res) => {
         insertNotif.run(l.id, null, `📅 ${nume} a postat o învoire (${startDate} → ${endDate})`, userOrg);
     }
 
+    notifyPanel('admin',userOrg,'📅 Învoire nouă #'+result.lastInsertRowid,'<@'+req.session.discordId+'> • '+startDate+' '+startTime+' → '+endDate+' '+endTime)
     res.json({ id: result.lastInsertRowid, endDate, endTime });
 });
 
@@ -757,7 +781,8 @@ app.delete("/invoiri/:id", requireAuth, (req, res) => {
     const row = db.prepare(`SELECT * FROM invoiri WHERE id=? AND org=?`).get(req.params.id,req.session.user.org);
     if (!row) return res.status(404).send("Inexistent");
     if (row.userId !== u.id && u.role.toLowerCase() !== 'leader') return res.status(403).send("Interzis");
-    db.prepare(`DELETE FROM invoiri WHERE id=?`).run(req.params.id);
+    db.prepare('DELETE FROM invoiri WHERE id=?').run(req.params.id);
+    notifyPanel('admin',row.org,'Învoire ștearsă','Învoirea #'+row.id)
     res.send("OK");
 });
 

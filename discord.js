@@ -25,7 +25,7 @@ function access(ids,map){
   return {rank,org,rosterOrg,manage,siteManager,editSputnik:siteManager||has('Pakhan')||has('Lider Sputnik'),role:manage.includes(org)?'leader':'member'}
 }
 module.exports={access,ranks,requiredRoles,install}
-function install(app,db,env=process.env){
+function install(app,db,env=process.env,notifyPanel=()=>{}){
  const {DISCORD_CLIENT_ID:client_id,DISCORD_CLIENT_SECRET:client_secret,DISCORD_BOT_TOKEN:bot,DISCORD_GUILD_ID:guild,APP_URL:url}=env
  const map=JSON.parse(env.DISCORD_ROLES||'{}')
  const valid=id=>typeof id==='string' && /^\d{17,20}$/.test(id)
@@ -149,7 +149,9 @@ function install(app,db,env=process.env){
    const roster=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().filter(t=>/^(bratva|sputnik\d*|service)$/.test(t.name))
    if(exists||roster.some(t=>db.prepare("SELECT 1 FROM "+t.name+" WHERE ltrim(trim(cnp),'0')=?").get(cnp))){
      if(!lookup.get(p.discordId)){
+       const existing=db.prepare('SELECT 1 FROM discord_claims WHERE discordId=?').get(p.discordId)
        db.prepare('INSERT OR REPLACE INTO discord_claims(discordId,cnp,org) VALUES (?,?,?)').run(p.discordId,cnp,p.org)
+       if(!existing)notifyPanel('admin',p.org,'Cerere de asociere','<@'+p.discordId+'> • Verifică cererea în Admin.')
      }
      return res.status(409).json({legacy:exists,message:'Cererea a fost trimisă conducerii. După aprobare, reconectează-te cu Discord.'})
    }
@@ -326,6 +328,7 @@ function install(app,db,env=process.env){
      else db.prepare("INSERT INTO users(username,password,role,org,cnp,discordId) VALUES (?,'','member',?,?,?)").run('dc_'+id,org,cnp,id)
    }
    db.prepare('DELETE FROM discord_claims WHERE discordId=?').run(id)
+   notifyPanel('admin',org,approve===true?'Asociere aprobată':'Asociere respinsă','Cont Discord: <@'+id+'>')
    expires=0
    res.sendStatus(200)
  }))
