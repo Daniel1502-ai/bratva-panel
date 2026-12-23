@@ -25,6 +25,18 @@ module.exports=function createRoster(db){
       ensure(t)
       db.exec('CREATE TABLE IF NOT EXISTS initial_'+t+' AS SELECT * FROM '+t)
     }
+    // Archive pre-migration manual rows once, across all Sputnik pages.
+    db.exec('CREATE TABLE IF NOT EXISTS sputnik_legacy_archive(version INTEGER PRIMARY KEY, snapshot TEXT NOT NULL)')
+    if(!db.prepare('SELECT 1 FROM sputnik_legacy_archive WHERE version=1').get()){
+      const legacy=tables('sputnik').map(t=>({
+        table:t,rows:db.prepare("SELECT * FROM "+t+" WHERE COALESCE(discordId,'')=''").all()
+      }))
+      db.prepare('INSERT INTO sputnik_legacy_archive(version,snapshot) VALUES(1,?)').run(JSON.stringify(legacy))
+      for(const {table:t,rows} of legacy){
+        const moved=db.prepare("DELETE FROM "+t+" WHERE COALESCE(discordId,'')=''").run().changes
+        if(moved!==rows.length)throw Error('Sputnik archive count mismatch')
+      }
+    }
   }).immediate()
   function read(org){
     return tables(org).flatMap(t=>db.prepare('SELECT * FROM '+t+' ORDER BY id').all().map(r=>project(r,org)))

@@ -445,7 +445,7 @@
           <th>Învoire</th>
           <th>Prezență</th>
           <th style="text-align:center">Amendă</th>
-          <th style="text-align:center">Șterge</th>
+          <th id="deleteColumn" style="text-align:center">Șterge</th>
         </tr>
       </thead>
       <tbody id="tableBody"></tbody>
@@ -499,7 +499,7 @@ async function init(){
 }
 
 function isSputnikLeader(){
-  return user && (user.manage?.includes('sputnik') ?? (user.role === "leader" && user.org==="sputnik"));
+  return user?.editSputnik === true;
 }
 
 function readSputnikDraft(){
@@ -633,7 +633,7 @@ async function setHidden(id,hide,name,row=null){
     if(id){
       const res=await fetch('/sputnik-hidden',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,hide})})
       if(res.redirected)throw Error('Sesiunea a expirat. Reconectează-te.')
-      if(!res.ok)throw Error(({403:'Este necesar rolul Lider Sputnik.',409:'Membrul nu mai apare în lista Discord. Reîncarcă pagina.',503:'Discord nu răspunde. Reîncearcă mai târziu.'})[res.status]||'Eroare la salvare ('+res.status+').')
+      if(!res.ok)throw Error(({403:'Ai nevoie de rolul Lider Sputnik sau Pakhan.',409:'Membrul nu mai apare în lista Discord. Reîncarcă pagina.',503:'Discord nu răspunde. Reîncearcă mai târziu.'})[res.status]||'Eroare la salvare ('+res.status+').')
     }
     await load()
     showToast(!id?'Rând șters':hide?'Membru exclus din tabel':'Excludere anulată')
@@ -725,13 +725,14 @@ function createRows(data=[]){
   const tbody = document.getElementById("tableBody");
   let html = "";
   const isLeader = isSputnikLeader();
+  document.getElementById('deleteColumn').hidden=!isLeader;
 
   const filled = data.filter(d => d.nume && d.nume.trim() !== "");
   const empty  = data.filter(d => !d.nume || d.nume.trim() === "");
   const linked=filled.filter(d=>d.discordId)
   const manual=filled.filter(d=>!d.discordId)
   const sorted=[...sortByGrade(linked),...sortByGrade(manual),...empty]
-  document.getElementById('rosterTotals').textContent=linked.length+' Discord · '+manual.length+' manual · '+linked.filter(d=>!d.cnp).length+' fără CNP'
+  document.getElementById('rosterTotals').textContent=linked.length+' Discord · '+manual.length+' manual · '+linked.filter(d=>!d.cnp).length+' fără CNP'+(isLeader?'':' · Doar citire (editare pentru Pakhan și Lider Sputnik)')
   
 
   for(let i=0;i<sorted.length;i++){
@@ -779,7 +780,7 @@ function createRows(data=[]){
     if(isLeader){
       td.innerHTML = `<div class="action-cell"><button class="btn-delete" type="button">Șterge</button></div>`;
     } else {
-      td.innerHTML = `<span style="color:var(--muted)">â€”</span>`;
+      td.hidden=true;
     }
     if(isLeader)td.querySelector('button').addEventListener('click',()=>{
       setHidden(row.dataset.discordId,true,row.querySelector('input').value,row)

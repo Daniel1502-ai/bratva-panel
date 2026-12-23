@@ -18,7 +18,7 @@ function access(ids,map){
   if(!b&&!s&&!manage.length)return null
   const org=rosterOrg||(b?'bratva':'sputnik')
   const rank=org==='bratva'?b:s||'Lider Sputnik'
-  return {rank,org,rosterOrg,manage,role:manage.includes(org)?'leader':'member'}
+  return {rank,org,rosterOrg,manage,editSputnik:has('Pakhan')||has('Lider Sputnik'),role:manage.includes(org)?'leader':'member'}
 }
 module.exports={access,ranks,requiredRoles,install}
 function install(app,db,env=process.env){
@@ -103,7 +103,7 @@ function install(app,db,env=process.env){
    db.prepare('UPDATE users SET role=?,org=? WHERE id=? AND (role IS NOT ? OR org IS NOT ?)').run(p.role,p.org,row.id,p.role,p.org)
    req.session.user={...row,...p}
    if(req.method!=='GET' && req.method!=='HEAD'){
-     if((/^\/sputnik/i.test(req.path)&&!p.manage.includes('sputnik'))||(/^\/(bratva|hack-leaderboard)/i.test(req.path)&&!p.manage.includes('bratva')))return res.sendStatus(403)
+     if((/^\/sputnik/i.test(req.path)&&!(p.manage.includes('sputnik') || (p.editSputnik && /^\/sputnik-(all|hidden)\/?$/i.test(req.path))))||(/^\/(bratva|hack-leaderboard)/i.test(req.path)&&!p.manage.includes('bratva')))return res.sendStatus(403)
    }
    next()
  }))
@@ -224,7 +224,7 @@ function install(app,db,env=process.env){
    res.set('Cache-Control','no-store')
    res.set('X-Discord-Sync',list?'ok':'cached')
    if(req.method==='POST'){
-     if(!req.session.user.manage.includes(org))return res.sendStatus(403)
+     if(org==='sputnik' ? !req.session.user.editSputnik : !req.session.user.manage.includes(org))return res.sendStatus(403)
      const revision=roster.save(org,req.body,req.get('X-Roster-Version'))
      if(!revision)return res.status(409).send('Lista s-a schimbat. Reîncarcă pagina înainte de salvare.')
      res.set('X-Roster-Version',revision)
@@ -234,13 +234,13 @@ function install(app,db,env=process.env){
    next()
  })
  app.get('/sputnik-hidden',leader,(req,res)=>{
-   if(!req.session.user.manage.includes('sputnik'))return res.sendStatus(403)
+   if(!req.session.user.editSputnik)return res.sendStatus(403)
    res.json(db.prepare('SELECT discordId,name FROM sputnik_hidden ORDER BY name').all())
  })
  app.post('/sputnik-hidden',leader,wrap(async(req,res)=>{
    const {id,hide}=req.body
    if(!valid(id)||typeof hide!=='boolean')return res.sendStatus(400)
-   if(!(await profile(req.session.discordId,true))?.manage.includes('sputnik'))return res.sendStatus(403)
+   if(!(await profile(req.session.discordId,true))?.editSputnik)return res.sendStatus(403)
    await refresh()
    if(!list)return res.sendStatus(503)
    const member=list.find(m=>m.id===id&&m.rosterOrg==='sputnik')
