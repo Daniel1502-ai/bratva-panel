@@ -142,6 +142,12 @@
   </div>
 </div>
 
+<nav id="managerSections" hidden aria-label="Administrare site" style="margin:14px 36px 22px">
+  <strong style="margin-right:12px">Manager Site</strong>
+  <select aria-label="Secțiunea activă" style="background:#18191f;color:#fff;border:1px solid #666;padding:9px 14px;border-radius:6px">
+    <option value="bratva">Bratva</option><option value="sputnik">Sputnik</option><option value="service">Service</option>
+  </select>
+</nav>
 <div class="stats-bar">
   <div class="stat"><div class="stat-value" id="statTotal">—</div><div class="stat-label">Personal Service</div></div>
   <div class="stat"><div class="stat-value" id="statCalif">—</div><div class="stat-label">Calificate Pontaj</div></div>
@@ -188,6 +194,25 @@
 async function init(){
   const res = await fetch('/me');
   const user = await res.json();
+  if(user?.siteManager){
+    const nav=document.getElementById('managerSections')
+    const select=nav.querySelector('select')
+    nav.hidden=false
+    select.value=user.org
+    select.onchange=async()=>{
+      select.disabled=true
+      try{
+        const org=select.value
+        const result=await fetch('/manager-section',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({org})})
+        if(result.status!==204)throw Error()
+        location.replace(org==='service'?'/service-panel':'/dashboard')
+      }catch{
+        select.value=user.org
+        select.disabled=false
+        alert('Nu s-a putut schimba secțiunea. Verifică rolul Manager Site pe Discord.')
+      }
+    }
+  }
   if(!user){ location.href='service-login.html'; return; }
   document.getElementById('navUsername').textContent = user.username;
   document.getElementById('statRole').textContent = user.role === 'leader' ? 'LEADER' : 'MEMBER';

@@ -633,7 +633,7 @@ async function setHidden(id,hide,name,row=null){
     if(id){
       const res=await fetch('/sputnik-hidden',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,hide})})
       if(res.redirected)throw Error('Sesiunea a expirat. Reconectează-te.')
-      if(!res.ok)throw Error(({403:'Ai nevoie de rolul Lider Sputnik sau Pakhan.',409:'Membrul nu mai apare în lista Discord. Reîncarcă pagina.',503:'Discord nu răspunde. Reîncearcă mai târziu.'})[res.status]||'Eroare la salvare ('+res.status+').')
+      if(!res.ok)throw Error(({403:'Ai nevoie de rolul Lider Sputnik, Pakhan sau Manager Site.',409:'Membrul nu mai apare în lista Discord. Reîncarcă pagina.',503:'Discord nu răspunde. Reîncearcă mai târziu.'})[res.status]||'Eroare la salvare ('+res.status+').')
     }
     await load()
     showToast(!id?'Rând șters':hide?'Membru exclus din tabel':'Excludere anulată')
@@ -732,7 +732,7 @@ function createRows(data=[]){
   const linked=filled.filter(d=>d.discordId)
   const manual=filled.filter(d=>!d.discordId)
   const sorted=[...sortByGrade(linked),...sortByGrade(manual),...empty]
-  document.getElementById('rosterTotals').textContent=linked.length+' Discord · '+manual.length+' manual · '+linked.filter(d=>!d.cnp).length+' fără CNP'+(isLeader?'':' · Doar citire (editare pentru Pakhan și Lider Sputnik)')
+  document.getElementById('rosterTotals').textContent=linked.length+' Discord · '+manual.length+' manual · '+linked.filter(d=>!d.cnp).length+' fără CNP'+(isLeader?'':' · Doar citire (editare pentru Pakhan, Lider Sputnik și Manager Site)')
   
 
   for(let i=0;i<sorted.length;i++){

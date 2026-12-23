@@ -860,7 +860,7 @@ async function init(){
   user = await res.json();
   if(!user){ location.href="/login"; return; }
   document.getElementById("navUsername").textContent = user.username;
-  if(user.role && (user.role.toLowerCase() === "leader" && user.org==="bratva")){
+  if(user.role && (user.role.toLowerCase() === "leader" && (user.org==="bratva" || user.siteManager))){
     document.getElementById("adminLink").style.display = "";
   }
   setupBratvaDraftPersistence();
@@ -868,7 +868,7 @@ async function init(){
 }
 
 function isBratvaLeader(){
-  return user && (user.role === "leader" && user.org==="bratva");
+  return user && (user.role === "leader" && (user.org==="bratva" || user.siteManager));
 }
 
 function readBratvaDraft(){
@@ -1048,7 +1048,7 @@ function renderRecuperari(){
     return;
   }
 
-  const isLeader = (user.role === "leader" && user.org==="bratva");
+  const isLeader = (user.role === "leader" && (user.org==="bratva" || user.siteManager));
   const sc = (val) => `<div class="check-static ${val?"checked":""}">${val?"✓":""}</div>`;
 
   let html = "";
@@ -1079,7 +1079,7 @@ function renderRetired(){
     return;
   }
 
-  const isLeader = (user.role === "leader" && user.org==="bratva");
+  const isLeader = (user.role === "leader" && (user.org==="bratva" || user.siteManager));
   const sc = (val) => `<div class="check-static ${val?"checked":""}">${val?"✓":""}</div>`;
 
   let html = "";
@@ -1115,7 +1115,7 @@ function createRows(data=[]){
   const tbody = document.getElementById("tableBody");
   let html = "";
 
-  const isLeader = (user.role === "leader" && user.org==="bratva");
+  const isLeader = (user.role === "leader" && (user.org==="bratva" || user.siteManager));
 
   const filled = data.filter(d => d.nume && d.nume.trim() !== "");
   const empty  = data.filter(d => !d.nume || d.nume.trim() === "");

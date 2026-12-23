@@ -7,18 +7,22 @@ const serverNames={
  'Knyaz':'Knyaz - COORDONATOR SPUTNIK'
 }
 const requiredRoles=[...ranks,'BRATVA','SPUTNIK']
+const knownRoles=[...requiredRoles,'Manager Site']
+const sections=['bratva','sputnik','service']
 function access(ids,map){
   const has=name=>!!map[name] && ids.includes(map[name])
   const b=ranks.slice(0,6).find(has),s=ranks.slice(7).find(has)
   const rosterOrg=b&&has('BRATVA')?'bratva':s&&has('SPUTNIK')?'sputnik':null
+  const siteManager=has('Manager Site')
   const manage=[]
   if(has('Pakhan')||has('Spetsnaz'))manage.push('bratva')
   if(has('Lider Sputnik'))manage.push('sputnik')
   // Keep login separate from the stricter rules for displaying a row.
+  if(siteManager)manage.splice(0,manage.length,...sections)
   if(!b&&!s&&!manage.length)return null
-  const org=rosterOrg||(b?'bratva':'sputnik')
-  const rank=org==='bratva'?b:s||'Lider Sputnik'
-  return {rank,org,rosterOrg,manage,editSputnik:has('Pakhan')||has('Lider Sputnik'),role:manage.includes(org)?'leader':'member'}
+  const org=rosterOrg||(b||(!s&&siteManager)?'bratva':'sputnik')
+  const rank=org==='bratva'?(b||'Manager Site'):s||'Lider Sputnik'
+  return {rank,org,rosterOrg,manage,siteManager,editSputnik:siteManager||has('Pakhan')||has('Lider Sputnik'),role:manage.includes(org)?'leader':'member'}
 }
 module.exports={access,ranks,requiredRoles,install}
 function install(app,db,env=process.env){
@@ -28,17 +32,17 @@ function install(app,db,env=process.env){
  if(!valid(client_id)||!valid(guild)||!client_secret||!bot||!/^https:\/\/[^/]+$/.test(url||'')) throw Error('Verifică variabilele Discord și APP_URL')
  db.exec('CREATE TABLE IF NOT EXISTS discord_roles(guild TEXT, rank TEXT, roleId TEXT, PRIMARY KEY(guild,rank), UNIQUE(guild,roleId))')
  for(const row of db.prepare('SELECT rank,roleId FROM discord_roles WHERE guild=?').all(guild)){
-   if(requiredRoles.includes(row.rank) && !map[row.rank]) map[row.rank]=row.roleId
+   if(knownRoles.includes(row.rank) && !map[row.rank]) map[row.rank]=row.roleId
  }
  const normalize=name=>name.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
  let nextSync=0
  async function resolveRoles(){
-   if(requiredRoles.every(r=>valid(map[r])) || Date.now()<nextSync)return
+   if(knownRoles.every(r=>valid(map[r])) || Date.now()<nextSync)return
    nextSync=Date.now()+60000
    const roles=await discord('/guilds/'+guild+'/roles',{headers:{Authorization:'Bot '+bot}})
-   for(const rank of requiredRoles){
+   for(const rank of knownRoles){
      if(valid(map[rank]))continue
-     const hits=roles.filter(r=>!r.managed && [rank,serverNames[rank]].filter(Boolean).some(name=>normalize(r.name)===normalize(name)))
+     const hits=roles.filter(r=>!r.managed && (rank==='Manager Site' ? r.name==='Manager Site' : [rank,serverNames[rank]].filter(Boolean).some(name=>normalize(r.name)===normalize(name))))
      if(hits.length!==1 || !valid(hits[0].id) || Object.values(map).includes(hits[0].id)){
        console.warn('Unresolved Discord rank:',rank)
        continue
@@ -91,7 +95,7 @@ function install(app,db,env=process.env){
  app.use(wrap(async(req,res,next)=>{
    const id=req.session.discordId
    if(!id) return next()
-   const p=await profile(id,req.path==='/auth/cnp')
+   const p=await profile(id,req.path==='/auth/cnp'||(req.session.user?.siteManager && !['GET','HEAD'].includes(req.method)))
    if(!p) return req.session.destroy(()=>res.status(403).send('Acces retras'))
    const row=lookup.get(id)
    if(!row){
@@ -101,7 +105,9 @@ function install(app,db,env=process.env){
      return res.redirect(303,'/bratva-login.html?cnp=1')
    }
    db.prepare('UPDATE users SET role=?,org=? WHERE id=? AND (role IS NOT ? OR org IS NOT ?)').run(p.role,p.org,row.id,p.role,p.org)
-   req.session.user={...row,...p}
+   if(!p.siteManager)delete req.session.managerSection
+   const org=p.siteManager && sections.includes(req.session.managerSection)?req.session.managerSection:p.org
+   req.session.user={...row,...p,org}
    if(req.method!=='GET' && req.method!=='HEAD'){
      if((/^\/sputnik/i.test(req.path)&&!(p.manage.includes('sputnik') || (p.editSputnik && /^\/sputnik-(all|hidden)\/?$/i.test(req.path))))||(/^\/(bratva|hack-leaderboard)/i.test(req.path)&&!p.manage.includes('bratva')))return res.sendStatus(403)
    }
@@ -152,7 +158,13 @@ function install(app,db,env=process.env){
    expires=0
    res.send('OK')
  }))
- app.get('/me',(req,res)=>res.json(req.session.user||null))
+ app.post('/manager-section',(req,res)=>{
+   if(!req.session.discordId || !req.session.user?.siteManager)return res.sendStatus(403)
+   if(!req.is('application/json')||!sections.includes(req.body?.org))return res.sendStatus(400)
+   req.session.managerSection=req.body.org
+   res.sendStatus(204)
+ })
+ app.get('/me',(req,res)=>res.set('Cache-Control','no-store').json(req.session.user||null))
  db.exec('CREATE TABLE IF NOT EXISTS discord_claims(discordId TEXT PRIMARY KEY,cnp TEXT,org TEXT)')
  // Bootstrap an existing leader only for an operator-verified, pending claim.
  // The approval is private to the deployment and cannot be reused.
