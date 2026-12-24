@@ -544,6 +544,28 @@ const vesPoints=[
  ['Insulița 1',798,279],['Insulița 2',951,279],['Insulița 3',798,131],['Insulița 4',951,131],
  ['Secundară',437,293],['Principală',581,201],['Principală Insulițe',870,197],['Principală Viceroy',808,435]
 ].map(([name,x,y],i)=>({name,x,y,num:i+1}))
+function mapData(folder,width,height,points){
+ return {src:'/images/'+folder+'/harta-curata.png',width,height,points:points.map(([name,x,y],i)=>({name,x,y,num:i+1}))}
+}
+const atlas={
+ Vespucii:{src:vesMap,width:1530,height:1028,points:vesPoints},
+ 'El Burro':mapData('el-burro',1762,892,[
+  ['Strada DICOT',330,187],['Străduța Stock',391,425],['Principală',576,496],
+  ['Strada Jos',431,613],['Strada Tattoo',509,684],['Lester',569,582],
+  ['Rafinărie',645,649],['Curba',825,548],['Petrol',935,396],['Service TLMC',1533,752]
+ ]),
+ Paleto:mapData('paleto',1672,941,[
+  ['Secundară',771,40],['Motel',725,212],['Banca',1061,265],['Willies',1370,177],
+  ['Principală',882,452],['Mojitto',618,619],['Benzinărie',940,628],['Inaccesibilă',1168,714]
+ ]),
+ Biju:mapData('biju',1774,887,[
+  ['Business Center',1106,104],['Garaj / Gang',743,195],['La Culori',832,232],['Terasă',1002,222],
+  ['Principală',727,311],['Inaccesibilă',729,384],['Scări',584,438],['Schelă',628,498],
+  ['Pe Biju',704,470],['Gaz',822,480],['Bulevard',923,424],['Magazin haine',1112,387],
+  ['Spate haine',1072,482],['Secundară',732,554]
+ ])
+}
+let currentMap
 const groups={
  'Zone Los Santos':['Grove Street','Vespucii','El Burro'],
  'Informații Jafuri':['Highway','Dusty','Paleto','Biju','Pacific'],
@@ -568,24 +590,25 @@ function selectGroup(group,zone=groups[group][0]){
  controls('locGroups',Object.keys(groups),group,value=>selectGroup(value))
  controls('locAreas',groups[group],zone,value=>selectGroup(group,value))
  node('locAreas').hidden=groups[group].length===1
- locations=zone==='Grove Street'?grove:zone==='Vespucii'?vesPoints:[]
+ currentMap=atlas[zone]
+ locations=zone==='Grove Street'?grove:currentMap?.points||[]
  document.querySelector('.zone-title').textContent=zone
  document.querySelector('.zone-count').textContent=locations.length?locations.length+' locații marcate':'În pregătire'
  groveMap.hidden=locations!==grove
- ves.hidden=locations!==vesPoints
+ ves.hidden=!currentMap
  node('locPending').hidden=!!locations.length
  node('locPending').textContent='Harta și imaginile pentru '+zone+' nu sunt încă disponibile.'
  node('pinToggle').hidden=!locations.length
- if(locations===vesPoints&&!ves.childElementCount){
-   ves.innerHTML='<img class="map-img" src="'+vesMap+'" alt="Harta Vespucii">'+vesPoints.map((l,i)=>
-     '<button type="button" class="map-pin" style="top:'+l.y/1028*100+'%;left:'+l.x/1530*100+'%" onclick="openModal('+i+')" title="'+l.name+'" aria-label="'+l.name+'"><span class="pin-bubble">'+l.num+'<span> · '+l.name+'</span></span></button>').join('')
+ if(currentMap){
+   ves.innerHTML='<img class="map-img" src="'+currentMap.src+'" alt="Harta '+zone+'">'+locations.map((l,i)=>
+     '<button type="button" class="map-pin" style="top:'+l.y/currentMap.height*100+'%;left:'+l.x/currentMap.width*100+'%" onclick="openModal('+i+')" title="'+l.name+'" aria-label="'+l.name+'"><span class="pin-bubble">'+l.num+'<span> · '+l.name+'</span></span></button>').join('')
  }
  renderGrid()
 }
 function crop(l,large=false){
  const w=large?480:330,h=large?300:200
- const x=Math.min(1530-w,Math.max(0,l.x-w/2)),y=Math.min(1028-h,Math.max(0,l.y-h/2))
- return '<svg class="'+(large?'ves-large':'loc-thumb')+'" viewBox="'+[x,y,w,h].join(' ')+'" role="img" aria-label="'+l.name+'"><image href="'+vesMap+'" width="1530" height="1028"/><circle cx="'+l.x+'" cy="'+l.y+'" r="7" stroke="white" stroke-width="2" fill="#d81a2b"/></svg>'
+ const x=Math.min(currentMap.width-w,Math.max(0,l.x-w/2)),y=Math.min(currentMap.height-h,Math.max(0,l.y-h/2))
+ return '<svg class="'+(large?'ves-large':'loc-thumb')+'" viewBox="'+[x,y,w,h].join(' ')+'" role="img" aria-label="'+l.name+'"><image href="'+currentMap.src+'" width="'+currentMap.width+'" height="'+currentMap.height+'"/><circle cx="'+l.x+'" cy="'+l.y+'" r="7" stroke="white" stroke-width="2" fill="#d81a2b"/></svg>'
 }
 node('pinToggle').onclick=()=>{
  const hidden=document.querySelector('.zone').classList.toggle('clean-map')
