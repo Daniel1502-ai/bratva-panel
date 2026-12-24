@@ -27,6 +27,27 @@ function photo(host,url,lazy=false){
  image.src=url
  host.append(image)
 }
+function addCard(info,id){
+ const details=document.createElement('details')
+ const summary=document.createElement('summary')
+ summary.textContent='Buletin FiveM'
+ details.append(summary)
+ details.ontoggle=()=>{
+   if(!details.open){details.querySelector('img,small')?.remove();return}
+   const image=new Image()
+   image.alt='Buletinul personajului FiveM'
+   image.style.cssText='display:block;width:100%;margin-top:12px;border-radius:8px'
+   image.onerror=()=>{
+     const note=document.createElement('small')
+     note.textContent='Imagine indisponibilă. Verifică mesajul din Discord.'
+     image.replaceWith(note)
+   }
+   details.append(image)
+   image.src='/fivem-card/'+encodeURIComponent(id)
+ }
+ summary.style.cssText='cursor:pointer;color:#ff8592;font-weight:700;padding:10px 0'
+ info.append(details)
+}
 function portrait(info,url){
  if(!url)return
  const holder=document.createElement('div')
@@ -80,6 +101,7 @@ async function openMine(){
      line.append(key,v)
      info.append(line)
    }
+   if(data.hasCard)addCard(info,data.attendanceId)
    if(data.attendanceId)calendar(cal,data.attendanceId,data.org)
    else{
      cal.innerHTML='<div class="eyebrow">Prezențe</div><div class="cal-status"></div>'
@@ -179,7 +201,11 @@ function profile(row){
  info.className='profile-data'
  cal.className='zone-cal'
  info.append(...sheet.childNodes)
- avatarData.then(data=>portrait(info,data.avatars?.[row.dataset.discordId]))
+ avatarData.then(data=>{
+   const id=row.dataset.discordId
+   portrait(info,data.avatars?.[id])
+   if(data.cards?.includes(id))addCard(info,id)
+ })
  columns.append(info,cal)
  sheet.classList.add('with-calendar')
  sheet.append(columns)

@@ -1,3 +1,4 @@
+const {applyEvidence}=require('./bratva-evidence')
 const {applyContact}=require('./sputnik-contacts')
 const {createHash}=require('node:crypto')
 const common=['nume','cnp','telefon','grad','discordId']
@@ -97,6 +98,9 @@ module.exports=function createRoster(db){
       }
       if(org==='bratva'&&h.last==='sputnik'&&h.sputnikContact&&h.sputnikContact.phone===prior.telefon)
         row.telefon=h.bratva?.telefon||''
+      if(org==='sputnik'&&h.last==='bratva'&&h.bratvaContact&&h.bratvaContact.phone===prior.telefon)
+        row.telefon=h.sputnik?.telefon||''
+      applyEvidence(m,h,row)
       applyContact(m,h,row)
       h[org]=row;h.last=org;history.set(id,h)
       result[org].push(row)

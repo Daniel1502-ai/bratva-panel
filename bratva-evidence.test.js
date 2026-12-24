@@ -1,0 +1,27 @@
+const {parseEvidence,applyEvidence,installEvidence}=require('./bratva-evidence')
+const {createReader}=require('./sputnik-contacts')
+async function test(){
+ const check=ok=>{if(!ok)throw Error('Evidence test failed')}
+ const id='100000000000000001',channel='100000000000000002',other='100000000000000003'
+ const msg={id:'200000000000000001',author:{id},content:'nume: Test Exemplu\ncnp: 987\nnr de telefon: 0700 123 456'}
+ const parsed=parseEvidence(msg,channel)
+ check(parsed.name==='Test Exemplu'&&parsed.phone==='0700123456'&&!('cnp' in parsed))
+ check(!parseEvidence({...msg,content:'cnp: 123'},channel))
+ msg.content=msg.content.replace('nr de telefon','nr tel')
+ msg.attachments=[{id:'300000000000000001',content_type:'image/png',size:500}]
+ const read=createReader({guild:'guild',org:'bratva',exact:'✉️┊evidenta',slug:'evidenta',parse:parseEvidence,discord:async path=>path.includes('/guilds/')?[{name:'✉️┊evidenta',type:0,id:channel}]:[msg]})
+ check(!(await read([{id,rosterOrg:'sputnik'}])).size)
+ const contact=(await read([{id,rosterOrg:'bratva'}])).get(id)
+ check(contact.attachmentId===msg.attachments[0].id)
+ const row={cnp:'123'},history={}
+ applyEvidence({org:'bratva',contact},history,row)
+ check(row.cnp==='123'&&row.nume==='Test Exemplu'&&row.telefon==='0700123456')
+ let handler,code
+ installEvidence({get:(url,fn)=>handler=fn},{prepare:()=>({get:()=>({detail:JSON.stringify(history)})})},{profile:async()=>({manage:[],rosterOrg:'bratva'}),discord:async()=>({...msg,author:{id:other}})})
+ const res={set(){},sendStatus:n=>code=n}
+ await handler({session:{discordId:other,user:{}},params:{id}},res)
+ check(code===403)
+ await handler({session:{discordId:id,user:{}},params:{id}},res)
+ check(code===404)
+}
+module.exports=test()

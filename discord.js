@@ -212,6 +212,9 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
    return members.filter(m=>m.rosterOrg && !(m.rosterOrg==='sputnik'&&hidden.has(m.id)))
  }
  const readContacts=require('./sputnik-contacts').createReader({guild,bot,discord,channelId:env.DISCORD_MEMBERS_CHANNEL_ID})
+ const evidence=require('./bratva-evidence')
+ const readEvidence=require('./sputnik-contacts').createReader({guild,bot,discord,channelId:env.DISCORD_EVIDENCE_CHANNEL_ID,org:'bratva',exact:'✉️┊evidenta',slug:'evidenta',parse:evidence.parseEvidence})
+ const cardRef=evidence.installEvidence(app,db,{profile,discord,bot})
  let list,expires=0,inflight
  async function refresh(){
    if(inflight)return inflight
@@ -229,9 +232,10 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
        after=page.at(-1).user.id
      }
      const next=members.filter(m=>m.rank)
-     const contacts=await readContacts(visible(next))
+     const active=visible(next)
+     const [contacts,records]=await Promise.all([readContacts(active),readEvidence(active)])
      for(const m of next){
-       const contact=contacts.get(m.id)
+       const contact=(m.org==='bratva'?records:contacts).get(m.id)
        if(contact)Object.defineProperty(m,'contact',{value:contact})
      }
      roster.sync(visible(next),members.length>0)
@@ -275,7 +279,8 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
    if(!['bratva','sputnik'].includes(org))return res.sendStatus(400)
    await refresh()
    const rows=list?visible(list).filter(m=>m.rosterOrg===org):[]
-   res.json({self:u.avatar,avatars:Object.fromEntries(rows.map(m=>[m.id,m.avatar]))})
+   const cards=org==='bratva'?rows.filter(m=>(u.manage?.includes('bratva')||m.id===req.session.discordId)&&cardRef(m.id)).map(m=>m.id):[]
+   res.json({cards,self:u.avatar,avatars:Object.fromEntries(rows.map(m=>[m.id,m.avatar]))})
  })
  app.get('/my-profile',async(req,res)=>{
    res.set('Cache-Control','private, no-store')
@@ -298,7 +303,7 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
      }
    }
    res.json({avatar:u.avatar,name:row?.nume||u.displayName,discordName:u.displayName,org,rank:u.rank,cnp:u.cnp,phone:row?.telefon,
-     attendanceId:row?id:null,siteManager:u.siteManager})
+     hasCard:org==='bratva'&&!!row&&!!cardRef(id),attendanceId:row?id:null,siteManager:u.siteManager})
  })
  require('./zone-calendar').install(app,db,{
    guild,bot,map,discord,channelId:env.DISCORD_ZONE_CHANNEL_ID,
