@@ -3,11 +3,16 @@
 function parseContact(message){
  const {author,content}=message
  if(!author||author.bot||message.webhook_id||typeof content!=='string')return null
- const text=content.replace(/[*\x60~]/g,'').trim()
- const match=text.match(/^([^<>|\n/]+?)\s*(?:[|/]\s*)?<@!?(\d{17,20})>\s*(?:[|/]\s*)?(\d{1,12})\s*[|/]\s*(?:\3\s*[|/]\s*)?([^<>|\n/]+?)\s*[|/]\s*(\+?\d[\d ().-]*\d)$/u)
- if(!match||match[2]!==author.id||!match[1].trim())return null
- const name=match[4].trim().replace(/\s+/g,' ').replaceAll("'",'’')
- const phone=match[5].replace(/[ ().-]/g,'')
+ const text=content.replace(/[*\x60~\u200b-\u200d\ufeff]/g,'').trim()
+ const parts=text.match(/^([^<>]*)<@!?(\d{17,20})>([^<>]+)$/u)
+ if(!parts||parts[2]!==author.id||!parts[1].replace(/[|/\\\s]/g,''))return null
+ // Discord sends the mention as an ID, without the nickname or its digits.
+ // Only consider fields after it; separators may be repeated or omitted.
+ const fields=parts[3].replace(/[|/\\\s]+/gu,' ').trim()
+ const match=fields.match(/^(?:(\d{1,12}) (?:\1 )?)?([\p{L}][\p{L}\p{M} .’'\-]{1,79}?) (\+?\d[\d ().-]*\d)$/u)
+ if(!match)return null
+ const name=match[2].trim().replaceAll("'",'’')
+ const phone=match[3].replace(/[ ().-]/g,'')
  if(!/^[\p{L}\p{M}][\p{L}\p{M} .’\-]{1,79}$/u.test(name)||!/^\+?\d{7,15}$/.test(phone))return null
  return {name,phone}
 }
@@ -56,13 +61,13 @@ function applyContact(member,history,row){
  if(member.org!=='sputnik')return
  const previous=history.sputnikContact
  const incoming=member.contact
+ if(history.last==='bratva'&&previous)row.telefon=history.sputnik?.telefon||previous.phone
  if(incoming&&(!previous||BigInt(incoming.messageId)>=BigInt(previous.messageId))){
-   if(!previous||previous.phone!==incoming.phone||previous.messageId!==incoming.messageId)row.telefon=incoming.phone
+   if(!row.telefon||!previous||previous.phone!==incoming.phone||previous.messageId!==incoming.messageId)row.telefon=incoming.phone
    history.sputnikContact=incoming
  }
  if(history.sputnikContact){
    row.nume=history.sputnikContact.name
-   if(history.last==='bratva')row.telefon=history.sputnik?.telefon??history.sputnikContact.phone
  }
 }
 module.exports={parseContact,createReader,applyContact}

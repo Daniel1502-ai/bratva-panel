@@ -11,6 +11,23 @@ async function test(){
  equal(parseContact({...first,author:{id:other}}),null)
  equal(parseContact(msg('Demo | '+tag+' | 12345 | Fără Telefon')),null)
  equal(parseContact(msg('Demo | '+tag+' | 12345 | <img> | 0700111222')),null)
+ const expected={name:'Pop Andrei',phone:'0700123456'}
+ for(const line of [
+   'Demo/ '+tag+' / 12345 / / Pop Andrei / 0700123456',
+   'Demo '+tag+' 12345 Pop Andrei 0700123456',
+   'Demo '+tag+' 12345 Pop Andrei 0700123456\\',
+   'Demo '+tag+' Pop Andrei 0700 123 456',
+   'Demo/'+tag+'/12345/Pop Andrei/0700 123 456',
+   'Demo | '+tag+' |12345| Pop Andrei|0700123456',
+   'Demo (Test) '+tag+' /12345/Pop Andrei/0700123456',
+   'Demo <@!'+id+'> 12345 Pop Andrei 0700123456'
+ ])equal(parseContact(msg(line)),expected)
+ equal(parseContact(msg('Demo '+tag+' 12345 Pop Andrei')),null)
+ equal(parseContact(msg('Demo '+tag+' <@'+other+'> 12345 Pop Andrei 0700123456')),null)
+ const old=msg('Demo '+tag+' 12345 Pop Andrei 0700123456')
+ const recent=Array.from({length:100},()=>msg('Mesaj fără date',3))
+ const historyReader=createReader({guild:'guild',discord:async path=>path.includes('/guilds/')?[{name:'🥷┊membri',type:0,id:'123'}]:path.includes('before=')?[old]:recent})
+ equal((await historyReader([{id,rosterOrg:'sputnik'}])).get(id),{...expected,messageId:old.id})
  const read=createReader({guild:'guild',discord:async path=>path.includes('/guilds/')?[{name:'🥷┊membri',type:0,id:'123'}]:[second,first]})
  equal((await read([{id,rosterOrg:'bratva'}])).size,0)
  const contact=(await read([{id,rosterOrg:'sputnik'}])).get(id)
