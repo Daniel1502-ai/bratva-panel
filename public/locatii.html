@@ -320,6 +320,22 @@
   .modal-nav-btn:hover { border-color: var(--red); color: var(--red-bright); background: rgba(192,57,43,0.1); }
   .modal-nav-btn:disabled { opacity: 0.3; cursor: default; }
   .modal-counter { font-size: 12px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+  .zone [hidden],#modalImg[hidden],.clean-map .map-pin{display:none!important}
+  .loc-switch{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .loc-switch button,#pinToggle{padding:10px 16px;border:1px solid #ffffff20;background:#18181c;color:#ddd;cursor:pointer;border-radius:9px;font:700 13px var(--face)}
+  #locGroups button[aria-pressed=true]{background:#bb1127;color:white}
+  #locAreas button[aria-pressed=true],.loc-switch button:hover,#pinToggle:hover{border-color:#f43346;color:#ff8592;background:#351117}
+  #pinToggle{margin:0 0 14px}
+  #locPending{padding:24px;background:#141417;border:1px dashed #ffffff30;color:#c1bec5;border-radius:12px}
+  .zone-header{margin-top:24px}
+  #vesMap{container-type:inline-size}
+  #vesMap button.map-pin{border:0;background:none;padding:0}
+  #vesMap .pin-bubble{display:block;font-size:clamp(10px,1.05cqw,14px);padding:3px 5px}
+  #vesMap .map-pin:hover,#vesMap .map-pin:focus-visible{z-index:25}
+  .ves-large{display:block;width:min(85vw,960px);max-height:65vh}
+  svg.loc-thumb{background:#100f11}
+  @container(max-width:1150px){#vesMap .pin-bubble span{display:none}#vesMap .pin-bubble{font:700 11px var(--face);min-width:21px}}
+  @media(max-width:740px){.zone{margin:0 12px 40px}.loc-switch button{padding:9px 10px}.loc-grid{grid-template-columns:1fr}.zone-header{gap:9px}.map-container{overflow-x:auto}.map-container img.map-img{min-width:0}#vesMap .pin-bubble{padding:2px;min-width:16px;font-size:9px}#vesMap .pin-bubble:after{display:none}}
 </style>
 
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/bratva-lion.png"><link rel="stylesheet" href="/bratva-theme.css">
@@ -371,6 +387,8 @@
        ZONA: GROOVE STREET
   ════════════════════════════════════════════════ -->
   <div class="zone">
+    <nav class="loc-switch" id="locGroups" aria-label="Categorii"></nav>
+    <nav class="loc-switch" id="locAreas" aria-label="Zone"></nav>
     <div class="zone-header">
       <span class="zone-icon">🏘️</span>
       <div>
@@ -379,6 +397,9 @@
       </div>
     </div>
 
+    <button id="pinToggle">Ascunde reperele</button>
+    <div id="locPending" hidden></div>
+    <div class="map-container" id="vesMap" hidden></div>
     <!-- HARTA MARE cu pinuri clickabile -->
     <div class="map-container" id="mapGrove">
       <!-- 
@@ -462,6 +483,7 @@
       <button class="modal-close" onclick="closeModal()">✕ Închide</button>
     </div>
     <img class="modal-img" id="modalImg" src="" alt="">
+    <div id="vesDetail" hidden></div>
     <div class="modal-nav">
       <button class="modal-nav-btn" id="btnPrev" onclick="navModal(-1)">← Anterior</button>
       <span class="modal-counter" id="modalCounter"></span>
@@ -474,7 +496,7 @@
 // ════════════════════════════════════════════════════════════
 // DATE LOCAȚII — înlocuiește img cu URL-urile imgur ale pozelor
 // ════════════════════════════════════════════════════════════
-const locations = [
+const grove = [
   // idx 0
   { num: 1,  name: "Parcare Vagos",           img: "/images/groove/loc-01.png"  },
   // idx 1
@@ -513,13 +535,68 @@ const locations = [
   { num: 18, name: "Dollar",                img: "/images/groove/dollar.png" },
 ];
 
-// ── Render carduri ──
+const vesMap='/images/vespucii/harta-curata.png'
+const vesPoints=[
+ ['Frizerie',535,107],['La Maimuța',367,220],['Casa Heli',366,354],['Parcare Mică',479,382],['Taco',592,319],
+ ['Containere',325,477],['Gemene',451,478],['Triunghi',578,503],['Parcare Vesp',346,600],['Tattoo',470,582],
+ ['Spada',649,588],['Casa Albastră',359,704],['ANL 2',482,690],['La Koi',605,747],['Tenis',259,812],
+ ['Gang Stock',377,850],['ANL 1',490,809],['Curba Vesp',485,932],
+ ['Insulița 1',798,279],['Insulița 2',951,279],['Insulița 3',798,131],['Insulița 4',951,131],
+ ['Secundară',437,293],['Principală',581,201],['Principală Insulițe',870,197],['Principală Viceroy',808,435]
+].map(([name,x,y],i)=>({name,x,y,num:i+1}))
+const groups={
+ 'Zone Los Santos':['Grove Street','Vespucii','El Burro'],
+ 'Informații Jafuri':['Highway','Dusty','Paleto','Biju','Pacific'],
+ 'Cayo':['Cayo'],'Toro':['Toro']
+}
+let locations=grove
+const node=id=>document.getElementById(id)
+const groveMap=node('mapGrove')
+const ves=node('vesMap')
+function controls(id,labels,current,choose){
+ const nav=node(id)
+ nav.replaceChildren()
+ for(const label of labels){
+   const b=document.createElement('button')
+   b.textContent=label
+   b.setAttribute('aria-pressed',String(label===current))
+   b.onclick=()=>choose(label)
+   nav.append(b)
+ }
+}
+function selectGroup(group,zone=groups[group][0]){
+ controls('locGroups',Object.keys(groups),group,value=>selectGroup(value))
+ controls('locAreas',groups[group],zone,value=>selectGroup(group,value))
+ node('locAreas').hidden=groups[group].length===1
+ locations=zone==='Grove Street'?grove:zone==='Vespucii'?vesPoints:[]
+ document.querySelector('.zone-title').textContent=zone
+ document.querySelector('.zone-count').textContent=locations.length?locations.length+' locații marcate':'În pregătire'
+ groveMap.hidden=locations!==grove
+ ves.hidden=locations!==vesPoints
+ node('locPending').hidden=!!locations.length
+ node('locPending').textContent='Harta și imaginile pentru '+zone+' nu sunt încă disponibile.'
+ node('pinToggle').hidden=!locations.length
+ if(locations===vesPoints&&!ves.childElementCount){
+   ves.innerHTML='<img class="map-img" src="'+vesMap+'" alt="Harta Vespucii">'+vesPoints.map((l,i)=>
+     '<button type="button" class="map-pin" style="top:'+l.y/1028*100+'%;left:'+l.x/1530*100+'%" onclick="openModal('+i+')" title="'+l.name+'" aria-label="'+l.name+'"><span class="pin-bubble">'+l.num+'<span> · '+l.name+'</span></span></button>').join('')
+ }
+ renderGrid()
+}
+function crop(l,large=false){
+ const w=large?480:330,h=large?300:200
+ const x=Math.min(1530-w,Math.max(0,l.x-w/2)),y=Math.min(1028-h,Math.max(0,l.y-h/2))
+ return '<svg class="'+(large?'ves-large':'loc-thumb')+'" viewBox="'+[x,y,w,h].join(' ')+'" role="img" aria-label="'+l.name+'"><image href="'+vesMap+'" width="1530" height="1028"/><circle cx="'+l.x+'" cy="'+l.y+'" r="7" stroke="white" stroke-width="2" fill="#d81a2b"/></svg>'
+}
+node('pinToggle').onclick=()=>{
+ const hidden=document.querySelector('.zone').classList.toggle('clean-map')
+ node('pinToggle').textContent=hidden?'Arată reperele':'Ascunde reperele'
+}
+
 function renderGrid(){
   const grid = document.getElementById("locGrid");
   grid.innerHTML = locations.map((l,i) => `
     <div class="loc-card" onclick="openModal(${i})">
-      <img class="loc-thumb" src="${l.img}" alt="${l.name}"
-           onerror="this.style.background='#1a1a1a';this.style.minHeight='160px'">
+      ${l.x?crop(l):`<img class="loc-thumb" src="${l.img}" alt="${l.name}">`}
       <div class="loc-info">
         <div class="loc-num">${l.num}</div>
         <div class="loc-name">${l.name}</div>
@@ -547,8 +624,10 @@ function closeModal(){
 function updateModal(){
   const l = locations[currentIdx];
   document.getElementById("modalTitle").textContent = `${l.num} · ${l.name}`;
-  document.getElementById("modalImg").src = l.img;
-  document.getElementById("modalImg").alt = l.name;
+  node('modalImg').hidden=!!l.x
+  node('vesDetail').hidden=!l.x
+  node('vesDetail').innerHTML=l.x?crop(l,true):''
+  if(!l.x){node('modalImg').src=l.img;node('modalImg').alt=l.name}
   document.getElementById("modalCounter").textContent = `${currentIdx+1} / ${locations.length}`;
   document.getElementById("btnPrev").disabled = currentIdx === 0;
   document.getElementById("btnNext").disabled = currentIdx === locations.length - 1;
@@ -576,7 +655,7 @@ async function init(){
   if(user.role && user.role.toLowerCase()==="leader"){
     document.getElementById("adminLink").style.display="";
   }
-  renderGrid();
+  selectGroup('Zone Los Santos');
 }
 
 async function logout(){ await fetch("/logout",{method:"POST"}).catch(()=>{}); location.href="/login"; }
