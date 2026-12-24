@@ -169,3 +169,16 @@ body[data-roster] .sb-user-icon{font-size:0}
 .member-badge:hover .dc-photo{outline:2px solid #ff4054}
 .directory-avatar{float:left;width:42px;height:42px;border-radius:50%;object-fit:cover;margin:3px 12px 0 0}
 @media(max-width:740px){.sidebar .sb-user-icon:has(.dc-photo){width:26px;height:26px}.dc-portrait:has(img){width:52px;height:52px;margin-top:12px}}
+
+.personal-fines{padding:20px 26px;background:#131316;border-top:1px solid #ffffff19;font:500 13px var(--face)}
+.personal-fines header,.my-fine-list article{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.personal-fines h3{margin:0;font:700 23px var(--display);text-transform:uppercase}
+.personal-fines select{border-radius:8px;border:1px solid #ffffff21;background:#212127;padding:8px 10px;color:white;font:600 13px var(--face)}
+.my-fine-summary,.my-fine-list small{color:#bab7c0}
+.my-fine-summary{margin:9px 0}
+.my-fine-list{max-height:265px;overflow:auto}
+.my-fine-list article{padding:14px 0;border-top:1px solid #ffffff13}
+.my-fine-list article div,.my-fine-list small{width:100%;overflow-wrap:anywhere}
+.my-fine-list span{font-weight:700}
+.my-fine-list .activa{color:#ff7181}.my-fine-list .platita{color:#71df9b}.my-fine-list .expirata{color:#e7bc69}
+@media(max-width:600px){.personal-fines{padding:15px}}

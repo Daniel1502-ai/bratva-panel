@@ -519,9 +519,13 @@ app.get("/amenzi-data", requireAuth, fineScope, (req, res) => {
 });
 
 app.get("/amenzi-data/my", requireAuth, (req, res) => {
-    const cnp = req.session.user.cnp;
-    if (!cnp) return res.json([]);
-    const rows = db.prepare(`SELECT * FROM amenzi WHERE cnp=? ORDER BY postedAt DESC`).all(cnp);
+    res.set('Cache-Control','private, no-store')
+    const {user,discordId}=req.session
+    const account=db.prepare('SELECT discordId,cnp,org FROM users WHERE id=?').get(user.id)
+    if(!account?.cnp)return res.json([])
+    if(discordId ? account.discordId!==discordId : account.discordId||account.org!=='service')return res.sendStatus(403)
+    const groups=discordId?['bratva','sputnik']:['service','service']
+    const rows=db.prepare("SELECT id,suma,motiv,termen,status,org,postedAt FROM amenzi WHERE cnp=? AND org IN (?,?) ORDER BY postedAt DESC,id DESC").all(account.cnp,...groups);
     res.json(rows);
 });
 

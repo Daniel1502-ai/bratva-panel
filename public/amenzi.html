@@ -95,6 +95,26 @@
   #fineOrg{min-width:154px;opacity:1;color:#ff5766}
   #fineOrg option{color:#fff;background:#19191d}
   #fineOrg:disabled{cursor:default}
+  .leader-card,.amenda-card{border-radius:16px}
+  .leader-card-title,.section-title,.amenda-name{font:800 18px var(--face);letter-spacing:0;text-transform:none}
+  .faction-tabs,.form-input,.form-select,.btn-adauga,.btn-platita,.btn-sterge{border-radius:9px}
+  .form-input,.form-select{font:600 14px var(--face);min-width:0}
+  .fine-filters{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+  .fine-filters button,.quick-fine button{cursor:pointer;background:#17171b;border:1px solid #ffffff20;border-radius:10px;font:600 13px var(--face);color:#dad8df;padding:12px}
+  .fine-filters button{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .fine-filters button b{font:700 26px var(--display)}
+  .fine-filters button[aria-pressed=true],.fine-filters button:hover,.quick-fine button:hover{background:#34121c;border-color:#e42a44;color:#fff}
+  [data-filter=activa] b{color:#ff6775}[data-filter=platita] b{color:#69de9d}[data-filter=expirata] b{color:#ffc86e}
+  .quick-fine,.fine-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .quick-fine button{padding:7px 12px;font-size:12px}
+  .fine-tools{margin-bottom:20px;gap:12px}
+  .fine-tools input{flex:1 1 235px}.fine-tools select{width:auto;max-width:100%}
+  #fineCount,#finePreview{color:#cbc5cf;font:600 13px var(--face)}
+  #finePreview:not(:empty){border-left:3px solid #ff4058;margin:14px 0;padding:12px;background:#ffffff06}
+  .amenda-field-value,.amenda-name{overflow-wrap:anywhere}
+  .amenda-card.platita,.amenda-card.expirata{opacity:1}
+  .amenda-footer,.amenda-actions{flex-wrap:wrap;gap:10px}
+  @media(max-width:850px){.main-content{padding:14px}.form-grid-wide{grid-template-columns:minmax(0,1fr)}.fine-filters{grid-template-columns:repeat(2,1fr)}.leader-card,.amenda-card{padding:16px}.fine-filters button{padding:8px}.main-content .hero{margin:0 0 16px}}
 </style>
 
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/bratva-lion.png"><link rel="stylesheet" href="/bratva-theme.css">
@@ -148,7 +168,8 @@
     <div class="leader-card-title">➕ Adaugă Amendă</div>
     <div class="form-grid-wide" style="margin-bottom:16px">
       <div class="form-group">
-        <label class="form-label">Selectează Persoană</label>
+        <label class="form-label" for="fMember">Membru</label>
+        <input id="findMember" class="form-input" type="search" placeholder="Filtrează după nume sau CNP" aria-label="Filtrează membrii" oninput="populateMemberSelect()">
         <select class="form-select" id="fMember" onchange="onMemberChange()">
           <option value="">— Selectează —</option>
         </select>
@@ -166,14 +187,29 @@
       <div class="form-group">
         <label class="form-label">Termen de Plată</label>
         <input class="form-input" type="date" id="fTermen">
+        <div class="quick-fine"><button onclick="deadline(1)">Mâine</button><button onclick="deadline(3)">Peste 3 zile</button><button onclick="deadline(7)">Peste 7 zile</button></div>
       </div>
     </div>
     <input type="hidden" id="fCnp">
     <input type="hidden" id="fNume">
+    <div id="finePreview" role="status"></div>
     <button class="btn-adauga" onclick="adaugaAmenda()">⚠️ Aplică Amendă</button>
   </div>
 
-  <div class="section-title">📋 Lista Amenzi</div>
+  <div class="section-title">Istoric amenzi</div>
+  <div class="fine-filters" id="fineFilters" aria-label="Filtre după status">
+    <button data-filter="" aria-pressed="true">Toate <b>0</b></button>
+    <button data-filter="activa">Active <b>0</b></button>
+    <button data-filter="platita">Achitate <b>0</b></button>
+    <button data-filter="expirata">Expirate <b>0</b></button>
+  </div>
+  <div class="fine-tools">
+    <input type="search" class="form-input" id="searchFine" aria-label="Caută amendă" placeholder="Caută membru, CNP sau motiv…">
+    <select class="form-select" id="sortFine" aria-label="Sortare amenzi">
+      <option value="recent">Cele mai recente</option><option value="due">Termen apropiat</option><option value="amount">Suma cea mai mare</option>
+    </select>
+    <div id="fineCount" role="status"></div>
+  </div>
   <div class="amenzi-list" id="amenziList"><div class="empty-state">Se încarcă...</div></div>
 </div>
 
@@ -213,7 +249,8 @@ function populateMemberSelect(){
   sel.innerHTML='<option value="">— Selectează —</option>';
   onMemberChange();
   const filtered=members.filter(m=>currentFaction==='bratva'?m.faction==='Bratva':m.faction==='Sputnik');
-  filtered.forEach(m=>{
+  const search=clean(document.getElementById('findMember').value)
+  filtered.filter(m=>clean(m.nume+' '+(m.cnp||'')).includes(search)).forEach(m=>{
     const opt=document.createElement("option");
     opt.value=m.cnp;
     opt.disabled=!String(m.cnp||'').trim();
@@ -229,6 +266,7 @@ function onMemberChange(){
   const opt=sel.options[sel.selectedIndex];
   document.getElementById("fCnp").value=opt.dataset.cnp||"";
   document.getElementById("fNume").value=opt.dataset.nume||"";
+  previewFine()
 }
 
 function canFine(f){
@@ -236,6 +274,8 @@ function canFine(f){
 }
 function setFaction(f){
   currentFaction=f;
+  document.getElementById("findMember").value="";
+  clearFilters();
   document.getElementById("leaderForm").style.display=canFine(f)?'':'none';
   populateMemberSelect();
   loadAmenzi();
@@ -248,6 +288,8 @@ async function adaugaAmenda(){
   const motiv=document.getElementById("fMotiv").value.trim();
   const termen=document.getElementById("fTermen").value;
   if(!cnp||!suma||!motiv||!termen){showToast("Completează toate câmpurile!","#e74c3c");return;}
+  if(!Number.isSafeInteger(Number(suma))||Number(suma)<=0)return showToast('Introdu o sumă întreagă pozitivă.')
+  if(!confirm('Aplici amenda în '+currentFaction.toUpperCase()+' pentru '+nume+'?\n'+lei(suma)+' · Termen '+fineDate(termen)+'\n'+motiv))return
   const picker=document.getElementById('fineOrg'),submit=document.querySelector('#leaderForm .btn-adauga');
   if(submit.disabled)return;
   picker.disabled=submit.disabled=true;
@@ -264,13 +306,50 @@ async function adaugaAmenda(){
   document.getElementById("fSuma").value="";
   document.getElementById("fMotiv").value="";
   document.getElementById("fTermen").value="";
+  document.getElementById('findMember').value=''
+  populateMemberSelect()
+  clearFilters()
   showToast("✓ Amendă aplicată!");
   loadAmenzi();
 }
 
-let listVersion=0;
+const el=id=>document.getElementById(id)
+const clean=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()
+const lei=value=>Number(value).toLocaleString('ro-RO')+' lei'
+const fineDate=value=>String(value||'').slice(0,10).split('-').reverse().join('.')
+function previewFine(){
+ el('finePreview').textContent=[el('fNume').value,el('fSuma').value?lei(el('fSuma').value):'',el('fTermen').value?'Termen '+fineDate(el('fTermen').value):''].filter(Boolean).join(' · ')
+}
+function deadline(days){
+ const d=new Date();d.setDate(d.getDate()+days)
+ el('fTermen').value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+ previewFine()
+}
+let fines=[],filter='',listVersion=0
+const chips=document.querySelectorAll('#fineFilters button')
+function clearFilters(){
+ filter='';el('searchFine').value='';el('sortFine').value='recent'
+}
+function renderFines(){
+ const query=clean(el('searchFine').value)
+ for(const chip of chips){
+   const key=chip.dataset.filter
+   chip.setAttribute('aria-pressed',String(filter===key))
+   chip.querySelector('b').textContent=fines.filter(a=>!key||key===a.status).length
+ }
+ const list=fines.filter(a=>(!filter||a.status===filter)&&clean([a.nume,a.cnp,a.motiv,'#'+a.id].join(' ')).includes(query))
+ if(el('sortFine').value==='due')list.sort((a,b)=>a.termen.localeCompare(b.termen))
+ if(el('sortFine').value==='amount')list.sort((a,b)=>b.suma-a.suma)
+ el('fineCount').textContent=list.length+' din '+fines.length+' · Total afișat: '+lei(list.reduce((sum,a)=>sum+Number(a.suma),0))
+ el('amenziList').innerHTML=list.length?list.map(renderAmenda).join(''):'<div class="empty-state">'+(fines.length?'Niciun rezultat pentru filtrele alese.':'Nicio amendă înregistrată.')+'</div>'
+}
+for(const chip of chips)chip.onclick=()=>{filter=chip.dataset.filter;renderFines()}
+el('searchFine').oninput=renderFines
+el('sortFine').onchange=renderFines
+el('fSuma').oninput=el('fTermen').onchange=previewFine
 async function loadAmenzi(){
   const version=++listVersion;
+  fines=[];renderFines();
   const cont=document.getElementById("amenziList");
   cont.textContent="Se încarcă…";
   let list;
@@ -283,8 +362,7 @@ async function loadAmenzi(){
     return;
   }
   if(version!==listVersion)return;
-  if(!list.length){cont.innerHTML='<div class="empty-state">📭 Nicio amendă.</div>';return;}
-  cont.innerHTML=list.map(a=>renderAmenda(a)).join("");
+  fines=list;renderFines();
 }
 
 function renderAmenda(a){
@@ -292,29 +370,29 @@ function renderAmenda(a){
   const isLeader=canFine(currentFaction);
   const actions=isLeader?`
     <div class="amenda-actions">
-      ${a.status==='activa'?`<button class="btn-platita" onclick="marcheazaPlatita(${a.id})">✓ Platită</button>`:''}
+      ${a.status==='activa'?`<button class="btn-platita" onclick="marcheazaPlatita(${a.id})">✓ Marchează achitată</button>`:''}
       <button class="btn-sterge" onclick="stergeAmenda(${a.id})">🗑 Șterge</button>
     </div>`:'';
   return `<div class="amenda-card ${a.status}" id="amenda-${a.id}">
     <div class="amenda-header">
       <div class="amenda-name">${esc(a.nume)}</div>
-      <span class="amenda-status ${a.status}">${a.status.toUpperCase()}</span>
+      <span class="amenda-status ${a.status}">${({activa:'Activă',platita:'Achitată',expirata:'Expirată'})[a.status]||'—'}</span>
     </div>
     <div class="amenda-body">
-      <div class="amenda-field"><div class="amenda-field-label">Sumă</div><div class="amenda-field-value suma">${a.suma} lei</div></div>
+      <div class="amenda-field"><div class="amenda-field-label">Sumă</div><div class="amenda-field-value suma">${lei(a.suma)}</div></div>
       <div class="amenda-field"><div class="amenda-field-label">Motiv</div><div class="amenda-field-value">${esc(a.motiv)}</div></div>
-      <div class="amenda-field"><div class="amenda-field-label">Termen</div><div class="amenda-field-value">${a.termen}</div></div>
+      <div class="amenda-field"><div class="amenda-field-label">Termen</div><div class="amenda-field-value">${esc(fineDate(a.termen))}</div></div>
     </div>
     <div class="amenda-footer">
-      <div class="amenda-meta">Postat de <strong>${esc(a.postedBy)}</strong> pe ${dateStr}</div>
+      <div class="amenda-meta">Postat de <strong>${esc(a.postedBy)}</strong> pe ${esc(fineDate(dateStr))}</div>
       ${actions}
     </div>
   </div>`;
 }
 
-async function marcheazaPlatita(id){ if(!(await fetch(`/amenzi-data/${id}/platita?faction=${currentFaction}`,{method:"PATCH"})).ok)return showToast("Amenda nu a fost actualizată."); showToast("✓ Marcată ca platită!","#27ae60"); loadAmenzi(); }
+async function marcheazaPlatita(id){ if(!confirm("Marchezi amenda #"+id+" ca achitată?"))return; if(!(await fetch(`/amenzi-data/${id}/platita?faction=${currentFaction}`,{method:"PATCH"})).ok)return showToast("Amenda nu a fost actualizată."); showToast("✓ Marcată ca platită!","#27ae60"); loadAmenzi(); }
 async function stergeAmenda(id){ if(!confirm("Ștergi amenda?")) return; if(!(await fetch(`/amenzi-data/${id}?faction=${currentFaction}`,{method:"DELETE"})).ok)return showToast("Amenda nu a fost ștearsă."); showToast("Amendă ștearsă."); loadAmenzi(); }
-function scrollToHash(){ if(!location.hash) return; const el=document.querySelector(location.hash); if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.style.outline='2px solid var(--red-bright)';setTimeout(()=>el.style.outline='',2000);} }
+function scrollToHash(){ if(!location.hash) return; const el=document.getElementById(location.hash.slice(1)); if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.style.outline='2px solid var(--red-bright)';setTimeout(()=>el.style.outline='',2000);} }
 function esc(s){return(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function showToast(msg,color){const t=document.getElementById("toast");t.textContent=msg;t.style.borderColor=color||"var(--red)";t.classList.add("show");setTimeout(()=>t.classList.remove("show"),3000);}
 async function loadNotifList(){const list=document.getElementById("notifList");list.innerHTML=`<div class="notif-empty">Se încarcă...</div>`;try{const r=await fetch("/notifications");const items=await r.json();if(!items.length){list.innerHTML=`<div class="notif-empty">Nicio notificare.</div>`;return;}list.innerHTML=items.map(n=>{const time=new Date((n.createdAt||"").replace(' ','T')+"Z").toLocaleString('ro-RO');const href=n.amendaId?`/amenzi#amenda-${n.amendaId}`:'#';return `<div class="notif-item ${n.read?'':'unread'}" onclick="markRead(${n.id},this,'${href}')"><div class="notif-msg">${esc(n.message)}</div><div class="notif-time">${time}</div></div>`;}).join("");}catch(e){list.innerHTML=`<div class="notif-empty">Eroare.</div>`;}}

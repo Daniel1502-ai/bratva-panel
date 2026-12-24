@@ -94,6 +94,41 @@ if(account){
    if(e.key==='Enter'||e.key===' '){e.preventDefault();openMine()}
  })
 }
+async function personalFines(sheet){
+ const section=document.createElement('section')
+ section.className='personal-fines'
+ section.innerHTML='<header><h3>Amenzile mele</h3><select aria-label="Filtrează amenzile mele"><option value="">Toate</option><option value="activa">Active</option><option value="platita">Achitate</option><option value="expirata">Expirate</option></select></header><div class="my-fine-summary" role="status">Se încarcă istoricul…</div><div class="my-fine-list"></div>'
+ sheet.lastElementChild.before(section)
+ const filter=section.querySelector('select'),summary=section.querySelector('.my-fine-summary'),list=section.querySelector('.my-fine-list')
+ const money=n=>Number(n).toLocaleString('ro-RO')+' lei'
+ const date=s=>String(s||'').slice(0,10).split('-').reverse().join('.')
+ try{
+   const res=await fetch('/amenzi-data/my',{cache:'no-store'})
+   if(!res.ok)throw Error()
+   const rows=await res.json()
+   const active=rows.filter(a=>a.status==='activa')
+   summary.textContent=rows.length?rows.length+' în istoric · '+active.length+' active · Total activ: '+money(active.reduce((sum,a)=>sum+Number(a.suma),0)):'Nu ai amenzi înregistrate.'
+   filter.hidden=!rows.length
+   function render(){
+     list.replaceChildren()
+     for(const a of rows){
+       if(filter.value&&filter.value!==a.status)continue
+       const item=document.createElement('article')
+       const title=document.createElement('strong'),status=document.createElement('span'),reason=document.createElement('div'),detail=document.createElement('small')
+       title.textContent=money(a.suma)+' · '+String(a.org).toUpperCase()+' #'+a.id
+       status.className=a.status
+       status.textContent=({activa:'Activă',platita:'Achitată',expirata:'Expirată'})[a.status]||'—'
+       reason.textContent=a.motiv
+       detail.textContent='Aplicată pe '+date(a.postedAt)+' · Termen '+date(a.termen)
+       item.append(title,status,reason,detail)
+       list.append(item)
+     }
+     if(rows.length&&!list.childElementCount)list.textContent='Nu ai amenzi cu acest status.'
+   }
+   filter.onchange=render
+   render()
+ }catch{summary.textContent='Istoricul nu a putut fi încărcat.';filter.hidden=true}
+}
 async function openMine(){
  if(document.getElementById('myProfile'))return
  const sheet=document.createElement('dialog')
@@ -111,6 +146,7 @@ async function openMine(){
    if(!res.ok||res.redirected)throw Error()
    const data=await res.json()
    if(!sheet.open)return
+   personalFines(sheet)
    portrait(info,data.avatar)
    info.querySelector('h2').textContent=data.name||'Membru'
    const fields=[['Organizație',({bratva:'Bratva',sputnik:'Sputnik',service:'Service'})[data.org]||'Fără organizație'],['Grad',data.rank],['CNP FiveM',data.cnp],['Telefon',data.phone]]
