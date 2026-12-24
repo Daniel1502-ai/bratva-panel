@@ -108,6 +108,42 @@
 
   .toast{position:fixed;bottom:28px;right:28px;background:var(--dark3);border:1px solid var(--red);color:white;font-weight:600;font-size:14px;letter-spacing:1px;padding:14px 24px;border-radius:4px;box-shadow:0 8px 32px rgba(0,0,0,0.5),0 0 20px var(--red-glow);transform:translateY(80px);opacity:0;transition:all .3s ease;z-index:999;}
   .toast.show{transform:translateY(0);opacity:1;}
+  .layout{grid-template-columns: minmax(355px,385px) minmax(0,1fr);align-items:start;gap:20px;padding:0 32px 48px}
+  .layout .panel{border-radius:16px;min-width:0}
+  .layout .panel-head{font:800 17px var(--face);letter-spacing:-.3px;text-transform:none;background:#19191d}
+  .list-head,.tools,.quick{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .list-head{justify-content:space-between}
+  #count{color:#c3bfcb;font:600 12px var(--face)}
+  .quick{gap:6px}
+  .quick button,.tools input[type=search],.tools select,.slots :is(input,select),.layout .field textarea{font:600 13px var(--face);background:#1d1d22;border:1px solid #ffffff20;color:#eee;border-radius:9px;padding:10px;min-width:0}
+  .quick button{padding:8px 10px;cursor:pointer;font-size:12px;flex:auto}
+  .quick button:hover,.quick button[aria-pressed=true]{color:#ff8490;background:#3a141d;border-color:#d62a40}
+  .when{border:0;min-width:0;margin:18px 0}
+  .when legend{font:700 14px var(--face);margin-bottom:8px}
+  .slots{display:grid;grid-template-columns:1.9fr 1fr 1fr;gap:8px}
+  .slots label,.layout .field label{font:600 12px var(--face);color:#bab6c0;min-width:0;letter-spacing:0;text-transform:none}
+  .slots :is(input,select){width:100%;height:44px;display:block;margin-top:5px;cursor:pointer;padding:7px;font-size:14px;font-variant-numeric:tabular-nums}
+  .slots select{text-align:center}
+  #duration{margin:16px 0;padding:12px 14px;background:#1f1b1f;border-left:3px solid #ff4058;border-radius:6px;color:#eee;font:600 13px/1.6 var(--face)}
+  #duration.invalid{color:#ff8b94}
+  .layout .btn-main{border-radius:10px;letter-spacing:.3px;font:700 14px var(--face);text-transform:none}
+  #submitLeave:disabled{opacity:.5;cursor:default}
+  .tools{padding:16px;gap:12px}
+  .tools input[type=search]{flex:1 1 152px}
+  .tools label{display:flex;align-items:center;gap:7px;color:#d0ccd4;font:600 12px var(--face);cursor:pointer}
+  .tools input[type=checkbox]{accent-color:#e12038}
+  .leave-list{overflow:auto;max-height:68vh}
+  .leave-list thead{position:sticky;top:0;z-index:1;background:#202025}
+  .leave-list :is(td,th){padding:13px 12px;white-space:nowrap}
+  .leave-list td{font:500 13px var(--face)}
+  .leave-list td.name-cell{font-weight:700;white-space:normal;overflow-wrap:anywhere;min-width:120px}
+  .leave-list time{display:grid;gap:3px;font-weight:700}
+  .leave-list time small{color:#aba7b1;font-size:11px;font-weight:500}
+  .leave-list .pill{letter-spacing:.3px;border-radius:12px;padding:4px 8px}
+  .reason-link{background:none;border:0;color:#c5c1ca;font:inherit;cursor:pointer;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+  .reason-link:hover{color:white;text-decoration:underline}
+  @media(max-width:1180px){.layout{grid-template-columns:minmax(0,1fr)}}
+  @media(max-width:740px){.layout{padding:0 12px 24px}.layout .panel-body{padding:14px}.slots{grid-template-columns:minmax(0,1fr) 64px 64px;gap:5px}.slots input[type=date]{font-size:12px;padding:4px}.quick button{padding:8px}.leave-list{max-height:64vh}}
 </style>
 
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/bratva-lion.png"><link rel="stylesheet" href="/bratva-theme.css">
@@ -139,7 +175,7 @@
     <div>
       <div class="page-label">Organizație</div>
       <div class="page-title">📅 Învoiri</div>
-      <div class="page-sub">Postează o învoire — statusul se actualizează automat în Bratva și Sputnik.</div>
+      <div class="page-sub">Alege intervalul. Prezența în tabel se actualizează automat.</div>
     </div>
   </div>
 
@@ -148,22 +184,45 @@
       <div class="panel-head">Postează învoire</div>
       <div class="panel-body">
         <div class="msg error" id="formErr"></div>
-        <div class="msg success" id="formOk">✓ Învoire postată</div>
-        <div class="field"><label>Data început</label><input type="date" id="fStart"></div>
-        <div class="field"><label>Ora început</label><input type="text" id="fStartTime" value="08:00" inputmode="numeric" placeholder="20:00" maxlength="5"></div>
-        <div class="field"><label>Data sfârșit</label><input type="date" id="fEndDate"></div>
-        <div class="field"><label>Ora sfârșit</label><input type="text" id="fEndTime" value="10:00" inputmode="numeric" placeholder="20:00" maxlength="5"></div>
-        <div class="field"><label>Motiv</label><textarea id="fReason" placeholder="Motivul învoirii..."></textarea></div>
-        <button class="btn-main" onclick="submitInvoire()">📅 Postează învoire</button>
+        
+        <div class="quick" id="dayChoices"><button data-day="0">Acum</button><button data-day="1">Mâine</button></div>
+        <fieldset class="when">
+ <legend>Început</legend>
+ <div class="slots">
+ <label>Data<input type="date" id="fStart" required></label>
+ <label>Ora<select id="StartHour" aria-label="Ora de început"></select></label>
+ <label>Minut<select id="StartMinute" aria-label="Minutul de început"></select></label>
+ </div>
+</fieldset>
+<fieldset class="when">
+ <legend>Sfârșit</legend>
+ <div class="slots">
+ <label>Data<input type="date" id="fEndDate" required></label>
+ <label>Ora<select id="EndHour" aria-label="Ora de sfârșit"></select></label>
+ <label>Minut<select id="EndMinute" aria-label="Minutul de sfârșit"></select></label>
+ </div>
+</fieldset>
+        <div class="quick" id="durations" aria-label="Durată de la început">
+          <button data-min="30">30 min</button><button data-min="60">1 oră</button><button data-min="120">2 ore</button><button data-min="240">4 ore</button><button data-min="1440">1 zi</button>
+        </div>
+        <div id="duration" role="status"></div>
+        <div class="field"><label for="fReason">Motiv (opțional)</label><textarea id="fReason" placeholder="Scrie motivul învoirii…"></textarea></div>
+        <button id="submitLeave" disabled class="btn-main" onclick="submitInvoire()">Postează învoirea</button>
       </div>
     </div>
-
     <div class="panel">
-      <div class="panel-head">Învoiri postate</div>
-      <table>
-        <thead><tr><th>Membru</th><th>Data început</th><th>Ora început</th><th>Data sfârșit</th><th>Ora sfârșit</th><th>Status</th><th>Motiv</th><th></th></tr></thead>
+      <div class="panel-head list-head">Învoiri postate <small id="count" role="status"></small></div>
+      <div class="tools">
+        <input type="search" id="searchLeaves" aria-label="Caută membru" placeholder="Caută după nume…">
+        <select id="statusFilter" aria-label="Filtrează după status">
+         <option value="">Toate</option><option value="active">Active</option><option value="upcoming">Programate</option><option value="expired">Expirate</option>
+        </select>
+        <label><input type="checkbox" id="myLeaves"> Doar ale mele</label>
+      </div>
+      <div class="leave-list"><table>
+        <thead><tr><th>Membru</th><th>Început</th><th>Sfârșit</th><th>Status</th><th>Motiv</th><th aria-label="Acțiuni"></th></tr></thead>
         <tbody id="listBody"></tbody>
-      </table>
+      </table></div>
     </div>
   </div>
 </div>
@@ -193,128 +252,148 @@
 <script>
 let user;
 let pendingDeleteId = null;
-function todayStr(){ return new Date().toISOString().substring(0,10); }
-function nowTime(){ const d=new Date(); return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0'); }
-function normalizeTimeInput(value){
-  const raw = String(value || '').trim();
-  const match = raw.match(/^(\d{1,2}):(\d{2})$/);
-  if(!match) return null;
-  const hh = Number(match[1]);
-  const mm = Number(match[2]);
-  if(!Number.isInteger(hh) || !Number.isInteger(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
-  return `${hh.toString().padStart(2,'0')}:${mm.toString().padStart(2,'0')}`;
+const byId=id=>document.getElementById(id)
+const pad=n=>String(n).padStart(2,'0')
+const dateText=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
+const displayDate=value=>String(value||'').split('-').reverse().join('.')
+const timeText=k=>byId(k+'Hour').value+':'+byId(k+'Minute').value
+function setTime(k,d){
+ byId(k+'Hour').value=pad(d.getHours())
+ byId(k+'Minute').value=pad(d.getMinutes())
 }
-function addHours(timeStr, hours){
-  const [hh, mm] = String(timeStr || "08:00").split(":").map(Number);
-  const d = new Date();
-  d.setHours(hh || 0, mm || 0, 0, 0);
-  d.setHours(d.getHours() + hours);
-  return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+function point(day,time){
+ return new Date(day+'T'+time)
 }
-function parseItemStart(it){
-  return new Date(`${it.startDate}T${(it.startTime || it.ora || '00:00')}:00`);
+function interval(){
+ const startDate=byId('fStart').value,endDate=byId('fEndDate').value
+ const startTime=timeText('Start'),endTime=timeText('End')
+ const start=point(startDate,startTime),end=point(endDate,endTime)
+ return {startDate,startTime,endDate,endTime,start,minutes:(end-start)/60000}
 }
-function parseItemEnd(it){
-  return new Date(`${it.endDate}T${(it.endTime || it.ora || '23:59')}:00`);
+let preset=120,saving=false,items=[],version=0
+function preview(){
+ const {start,minutes,endDate,startDate,endTime}=interval()
+ const valid=Number.isFinite(minutes)&&minutes>0
+ const box=byId('duration')
+ box.classList.toggle('invalid',!valid)
+ const parts=[Math.floor(minutes/1440),Math.floor(minutes%1440/60),minutes%60]
+ const duration=[parts[0]?(parts[0]===1?'1 zi':parts[0]+' zile'):'',parts[1]?parts[1]+' h':'',parts[2]?parts[2]+' min':''].filter(Boolean).join(' ')
+ box.textContent=valid?'Durată · '+duration+' — până la '+(endDate!==startDate?displayDate(endDate)+' ':'')+endTime:!endDate||!startDate?'Alege ambele date.':'Sfârșitul trebuie să fie după început. Dacă treci de miezul nopții, alege ziua următoare.'
+ byId('submitLeave').disabled=saving||!valid
+ document.querySelectorAll('[data-min]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.min===preset)))
 }
-function invoireExpiredMoreThan24h(it){
-  if(!it.endDate) return false;
-  const end = parseItemEnd(it);
-  if(Number.isNaN(end.getTime())) return false;
-  return Date.now() - end.getTime() >= 24 * 60 * 60 * 1000;
+function updateEnd(){
+ const {start}=interval()
+ if(preset&&Number.isFinite(+start)){
+   const end=new Date(+start+preset*60000)
+   byId('fEndDate').value=dateText(end)
+   setTime('End',end)
+ }
+ preview()
 }
-
+function chooseDay(offset){
+ const d=new Date()
+ d.setDate(d.getDate()+offset)
+ byId('fStart').value=dateText(d)
+ if(!offset)setTime('Start',d)
+ preset=preset||120
+ updateEnd()
+}
 async function init(){
-  const r=await fetch("/me"); user=await r.json();
-  if(!user){ location.href="/login"; return; }
-  document.getElementById("navUsername").textContent=user.username;
-  if(user.role && user.role.toLowerCase()==="leader") document.getElementById("adminLink").style.display="";
-  document.getElementById("fStart").value = todayStr();
-  document.getElementById("fStartTime").value = nowTime();
-  document.getElementById("fEndDate").value = todayStr();
-  document.getElementById("fEndTime").value = addHours(nowTime(), 2);
-  ["fStartTime","fEndTime"].forEach((id) => {
-    const el = document.getElementById(id);
-    el.addEventListener("blur", () => {
-      const normalized = normalizeTimeInput(el.value);
-      if(normalized) el.value = normalized;
-    });
-  });
-  document.getElementById("fStart").addEventListener("input", () => {
-    if(!document.getElementById("fEndDate").value) document.getElementById("fEndDate").value = document.getElementById("fStart").value;
-  });
-  load();
+ const r=await fetch('/me')
+ user=await r.json()
+ if(!user){location.href='/login';return}
+ byId('navUsername').textContent=user.displayName||user.username
+ if(user.role==='leader'||user.manage?.length)byId('adminLink').style.display=''
+ for(const part of ['Start','End']){
+   for(const unit of ['Hour','Minute']){
+     const select=byId(part+unit)
+     for(let i=0;i<(unit==='Hour'?24:60);i++)select.add(new Option(pad(i),pad(i)))
+   }
+ }
+ byId('dayChoices').querySelectorAll('button').forEach(b=>b.onclick=()=>chooseDay(+b.dataset.day))
+ byId('durations').querySelectorAll('button').forEach(b=>b.onclick=()=>{preset=+b.dataset.min;updateEnd()})
+ for(const id of ['fStart','StartHour','StartMinute'])byId(id).onchange=updateEnd
+ for(const id of ['fEndDate','EndHour','EndMinute'])byId(id).onchange=()=>{preset=null;preview()}
+ byId('searchLeaves').oninput=renderLeaves
+ byId('myLeaves').onchange=byId('statusFilter').onchange=renderLeaves
+ chooseDay(0)
+ load()
+ setInterval(()=>{if(!document.hidden&&!byId('listBody').contains(document.activeElement))load()},60000)
 }
-
+const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+function statusOf(it){
+ const now=Date.now()
+ if(+point(it.startDate,it.startTime||it.ora||'00:00')>now)return 'upcoming'
+ return +point(it.endDate,it.endTime||it.ora||'23:59')>=now?'active':'expired'
+}
+function renderLeaves(){
+ const q=norm(byId('searchLeaves').value),status=byId('statusFilter').value
+ const list=items.filter(it=>(!byId('myLeaves').checked||it.userId===user.id)&&(!status||statusOf(it)===status)&&norm([it.nume,it.username].join(' ')).includes(q))
+ const body=byId('listBody')
+ body.replaceChildren()
+ byId('count').textContent=list.length+' din '+items.length+' · '+items.filter(it=>statusOf(it)==='active').length+' active'
+ if(!list.length){
+   const cell=body.insertRow().insertCell()
+   cell.colSpan=6;cell.className='empty-state'
+   cell.textContent=items.length?'Nicio învoire nu corespunde filtrelor.':'Nicio învoire postată.'
+ }
+ for(const it of list){
+   const tr=body.insertRow()
+   const name=tr.insertCell()
+   name.className='name-cell';name.textContent=it.nume||it.username||'—'
+   for(const [date,time] of [[it.startDate,it.startTime],[it.endDate,it.endTime]]){
+     const el=document.createElement('time'),small=document.createElement('small')
+     el.textContent=time||it.ora||'—';small.textContent=displayDate(date)
+     el.append(small);tr.insertCell().append(el)
+   }
+   const state=statusOf(it),pill=document.createElement('span')
+   pill.className='pill '+state
+   pill.textContent={active:'Activă',expired:'Expirată',upcoming:'Programată'}[state]
+   tr.insertCell().append(pill)
+   const reason=tr.insertCell()
+   if(it.motiv){
+     const b=document.createElement('button')
+     b.className='reason-link';b.textContent=b.dataset.motiv=it.motiv
+     b.onclick=()=>showMotiv(b);reason.append(b)
+   }else reason.textContent='—'
+   const actions=tr.insertCell()
+   if(user.role==='leader'||it.userId===user.id){
+     const btn=document.createElement('button')
+     btn.className='btn-del';btn.textContent='🗑';btn.title='Șterge învoirea'
+     btn.onclick=()=>del(it.id);actions.append(btn)
+   }
+ }
+}
 async function load(){
-  const r=await fetch("/invoiri"); let list=await r.json();
-
-  // Șterge automat învoirile la 24h după ce au expirat.
-  // Exemplu: dacă învoirea se termină pe 10.06 la ora 18:00, se șterge după 11.06 ora 18:00.
-  const expiredForDeletion = list.filter(invoireExpiredMoreThan24h);
-  if(expiredForDeletion.length){
-    await Promise.allSettled(expiredForDeletion.map(it =>
-      fetch("/invoiri/"+it.id,{method:"DELETE"})
-    ));
-    list = list.filter(it => !invoireExpiredMoreThan24h(it));
-  }
-
-  const tbody=document.getElementById("listBody");
-  if(!list.length){
-    tbody.innerHTML=`<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">📅</div><p>Nicio învoire postată.</p></div></td></tr>`;
-    return;
-  }
-  const isLeader = user.role.toLowerCase()==="leader";
-  tbody.innerHTML=list.map(it=>{
-    const startAt = parseItemStart(it);
-    const endAt = parseItemEnd(it);
-    let status,cls;
-    if(startAt.getTime() > Date.now()){ status="Programată"; cls="upcoming"; }
-    else if(endAt.getTime() >= Date.now()){ status="Activă"; cls="active"; }
-    else { status="Expirată"; cls="expired"; }
-    const canDel = isLeader || it.userId===user.id;
-    const startTime = it.startTime || it.ora || '—';
-    const endTime = it.endTime || it.ora || '—';
-    return `<tr>
-      <td class="name-cell">${it.nume||it.username}</td>
-      <td>${it.startDate}</td>
-      <td>${startTime}</td>
-      <td>${it.endDate}</td>
-      <td>${endTime}</td>
-      <td><span class="pill ${cls}">${status}</span></td>
-      <td class="motiv-cell" onclick="showMotiv(this)" data-motiv="${(it.motiv||'').replace(/"/g,'&quot;')}" title="Click pentru a vedea tot">${it.motiv||'—'}</td>
-      <td>${canDel?`<button class="btn-del" onclick="del(${it.id})">🗑</button>`:''}</td>
-    </tr>`;
-  }).join("");
+ const seq=++version
+ try{
+   const r=await fetch('/invoiri',{cache:'no-store'})
+   if(!r.ok)throw Error()
+   const rows=await r.json()
+   if(seq!==version)return
+   items=rows
+   renderLeaves()
+ }catch{showToast('Lista nu a putut fi actualizată.')}
 }
-
 async function submitInvoire(){
-  const startDate=document.getElementById("fStart").value;
-  const startTime=normalizeTimeInput(document.getElementById("fStartTime").value);
-  const endDate=document.getElementById("fEndDate").value;
-  const endTime=normalizeTimeInput(document.getElementById("fEndTime").value);
-  const motiv=document.getElementById("fReason").value.trim();
-  const err=document.getElementById("formErr"); const ok=document.getElementById("formOk");
-  err.classList.remove("show"); ok.classList.remove("show");
-  if(!startDate){ err.textContent="⚠ Selectează data."; err.classList.add("show"); return; }
-  if(!startTime){ err.textContent="⚠ Ora de început trebuie să fie în format 24h, ex: 20:00."; err.classList.add("show"); return; }
-  if(!endDate){ err.textContent="⚠ Selectează data de sfârșit."; err.classList.add("show"); return; }
-  if(!endTime){ err.textContent="⚠ Ora de sfârșit trebuie să fie în format 24h, ex: 20:00."; err.classList.add("show"); return; }
-  document.getElementById("fStartTime").value = startTime;
-  document.getElementById("fEndTime").value = endTime;
-  const startAt = new Date(`${startDate}T${startTime}:00`);
-  const endAt = new Date(`${endDate}T${endTime}:00`);
-  if(Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime()) || endAt.getTime() <= startAt.getTime()){
-    err.textContent="⚠ Sfârșitul trebuie să fie după început."; err.classList.add("show"); return;
-  }
-  const res=await fetch("/invoiri",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({startDate,startTime,endDate,endTime,motiv})});
-  if(!res.ok){ err.textContent="⚠ "+(await res.text()); err.classList.add("show"); return; }
-  ok.classList.add("show");
-  document.getElementById("fReason").value="";
-  showToast("✓ Învoire postată");
-  load();
+ if(saving)return
+ const {startDate,startTime,endDate,endTime,minutes}=interval()
+ if(!(minutes>0)){preview();return}
+ const motiv=byId('fReason').value.trim(),err=byId('formErr')
+ err.classList.remove('show')
+ saving=true;preview()
+ try{
+   const res=await fetch('/invoiri',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({startDate,startTime,endDate,endTime,motiv})})
+   if(!res.ok){err.textContent=await res.text();err.classList.add('show');return}
+   if(res.redirected)throw Error()
+   if(byId('fReason').value.trim()===motiv)byId('fReason').value=''
+   byId('searchLeaves').value=byId('statusFilter').value=''
+   showToast('✓ Învoire postată')
+   load()
+ }catch{showToast('Verifică lista înainte să încerci din nou.')}
+ finally{saving=false;preview()}
 }
-
 async function del(id){
   pendingDeleteId = id;
   document.getElementById("deleteModal").classList.add("open");
