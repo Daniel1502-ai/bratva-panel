@@ -10,6 +10,15 @@ async function test(){
  check(!parseEvidence({...msg,content:'cnp: 123'},channel))
  msg.content=msg.content.replace('nr de telefon','nr tel')
  msg.attachments=[{id:'300000000000000001',content_type:'image/png',size:500}]
+ for(const label of ['nr telefon','numar de telefon','nr de telefon','nr de tlf','nr tlf','Nr. tel.','NUMĂR DE TELEFON']){
+   for(const sep of [' ',': ', ' - ', '=']){
+     const content='nume'+sep+'Test Pop-Ionescu\ncnp 987\n'+label+sep+'0700 123 456'
+     const result=parseEvidence({...msg,content},channel)
+     check(result?.name==='Test Pop-Ionescu'&&result.phone==='0700123456'&&result.attachmentId===msg.attachments[0].id&&!('cnp' in result))
+   }
+ }
+ check(!parseEvidence({...msg,content:'nume Test Exemplu\ncnp 12345678'},channel))
+ msg.content='nume Test Exemplu\ncnp 987\nnr tlf 0700123456'
  const read=createReader({guild:'guild',org:'bratva',exact:'✉️┊evidenta',slug:'evidenta',parse:parseEvidence,discord:async path=>path.includes('/guilds/')?[{name:'✉️┊evidenta',type:0,id:channel}]:[msg]})
  check(!(await read([{id,rosterOrg:'sputnik'}])).size)
  const contact=(await read([{id,rosterOrg:'bratva'}])).get(id)

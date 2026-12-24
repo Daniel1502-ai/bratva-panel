@@ -12,11 +12,11 @@ function parseEvidence(msg,channel){
  const lines=msg.content.replace(/[*\x60~]/g,'').split(/\r?\n/).map(x=>x.trim())
  const names=[],phones=[]
  for(const line of lines){
-   const match=line.match(/^([^:=-]+?)\s*[:=-]\s*(.+)$/u)
+   const match=line.normalize('NFC').match(/^(nume(?:\s*(?:complet|[sșş]i\s*prenume))?|(?:(?:nr\.?|num[aă]r(?:ul)?)\s*)?(?:de\s*)?(?:telefon|tel|tlf)\.?)(?:\s*[:=-]\s*|\s+)(.+)$/iu)
    if(!match)continue
    const label=match[1].normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[\s.]/g,'')
    if(['nume','numecomplet','numesiprenume'].includes(label))names.push(match[2].trim().replace(/\s+/g,' ').replaceAll("'",'’'))
-   if(/^(?:nr|numar|numarul)?(?:de)?(?:tel|telefon)$/.test(label))phones.push(match[2].replace(/[\s().-]/g,''))
+   if(/^(?:nr|numar|numarul)?(?:de)?(?:tel|telefon|tlf)$/.test(label))phones.push(match[2].replace(/[\s().-]/g,''))
  }
  if(names.length!==1||phones.length!==1)return null
  const [name]=names,[phone]=phones
