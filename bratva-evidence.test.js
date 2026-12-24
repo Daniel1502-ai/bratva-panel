@@ -4,6 +4,7 @@ async function test(){
  const check=ok=>{if(!ok)throw Error('Evidence test failed')}
  const id='100000000000000001',channel='100000000000000002',other='100000000000000003'
  const msg={id:'200000000000000001',author:{id},content:'nume: Test Exemplu\ncnp: 987\nnr de telefon: 0700 123 456'}
+ msg.channel_id=channel
  const parsed=parseEvidence(msg,channel)
  check(parsed.name==='Test Exemplu'&&parsed.phone==='0700123456'&&!('cnp' in parsed))
  check(!parseEvidence({...msg,content:'cnp: 123'},channel))
@@ -23,5 +24,23 @@ async function test(){
  check(code===403)
  await handler({session:{discordId:id,user:{}},params:{id}},res)
  check(code===404)
+ const file=msg.attachments[0]
+ file.url='https://cdn.discordapp.com/attachments/'+channel+'/'+file.id+'/card.png?ex=123'
+ file.proxy_url='https://media.discordapp.net/attachments/'+channel+'/'+file.id+'/card.png?ex=123'
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')
+ let type,bytes,calls=0
+ const request=async url=>{
+   calls++
+   if(url.origin==='https://cdn.discordapp.com')return {ok:false}
+   return {ok:true,body:[png]}
+ }
+ installEvidence({get:(url,fn)=>handler=fn},{prepare:()=>({get:()=>({detail:JSON.stringify(history)})})},{profile:async()=>({manage:['bratva']}),discord:async()=>msg,request})
+ res.type=mime=>{type=mime;return res}
+ res.send=b=>{bytes=b}
+ await handler({session:{discordId:other,user:{}},params:{id}},res)
+ check(calls===2&&type==='image/png'&&bytes.length===png.length)
+ file.url=file.proxy_url='https://example.org/attachments/123/456/card.png'
+ await handler({session:{discordId:id,user:{}},params:{id}},res)
+ check(code===502&&calls===2)
 }
 module.exports=test()

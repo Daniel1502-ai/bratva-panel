@@ -34,7 +34,37 @@ function applyEvidence(member,history,row){
  }
  if(history.bratvaContact)row.nume=history.bratvaContact.name
 }
-function installEvidence(app,db,{profile,discord,bot}){
+function imageType(b){
+ if(b.length<12)return null
+ if([137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v))return 'image/png'
+ if(b[0]===255&&b[1]===216&&b[2]===255)return 'image/jpeg'
+ if(b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP')return 'image/webp'
+ return null
+}
+async function download(file,request){
+ for(const source of new Set([file.url,file.proxy_url])){
+   if(!source)continue
+   try{
+     const url=new URL(source)
+     if(!['https://cdn.discordapp.com','https://media.discordapp.net'].includes(url.origin)||
+        url.username||url.password||!/^\/attachments\/\d+\/\d+\/[^/]+$/.test(url.pathname))continue
+     const response=await request(url,{redirect:'error',signal:AbortSignal.timeout(9000)})
+     if(!response.ok||!response.body)continue
+     const chunks=[]
+     let size=0
+     for await(const chunk of response.body){
+       size+=chunk.length
+       if(size>10485760)throw Error('Oversize')
+       chunks.push(chunk)
+     }
+     const bytes=Buffer.concat(chunks)
+     const type=imageType(bytes)
+     if(type)return {type,bytes}
+   }catch{continue}
+ }
+ return null
+}
+function installEvidence(app,db,{profile,discord,bot,request=fetch}){
  const find=db.prepare('SELECT h.detail FROM roster_history h JOIN bratva b ON h.discordId=b.discordId WHERE h.discordId=?')
  function reference(id){
    const row=find.get(id)
@@ -51,17 +81,21 @@ function installEvidence(app,db,{profile,discord,bot}){
      if(!rights||!(rights.manage.includes('bratva')||(viewer===id&&rights.rosterOrg==='bratva')))return res.sendStatus(403)
      const ref=reference(id)
      if(!ref)return res.sendStatus(404)
-     const msg=await discord('/channels/'+ref.channel+'/messages/'+ref.messageId,{headers:{Authorization:'Bot '+bot}})
+     const path='/channels/'+ref.channel+'/messages'
+     const options={headers:{Authorization:'Bot '+bot}}
+     let msg
+     try{msg=await discord(path+'/'+ref.messageId,options)}
+     catch{
+       const page=await discord(path+'?around='+ref.messageId+'&limit=3',options)
+       msg=page.find(m=>m.id===ref.messageId)
+     }
+     if(!msg||msg.id!==ref.messageId||msg.channel_id!==ref.channel||msg.author?.id!==id)return res.sendStatus(404)
      const file=attachment(msg)
-     if(msg.author?.id!==id||file?.id!==ref.attachmentId||!parseEvidence(msg,ref.channel))return res.sendStatus(404)
-     const url=new URL(file.url)
-     if(url.origin!=='https://cdn.discordapp.com'||!url.pathname.startsWith('/attachments/'+ref.channel+'/'+file.id+'/'))return res.sendStatus(404)
-     const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000)})
-     if(!response.ok||response.headers.get('content-type')?.split(';')[0]!==file.content_type)return res.sendStatus(502)
-     const bytes=Buffer.from(await response.arrayBuffer())
-     if(bytes.length!==file.size)return res.sendStatus(502)
-     res.type(file.content_type).send(bytes)
-   }catch{return res.sendStatus(502)}
+     if(file?.id!==ref.attachmentId||!parseEvidence(msg,ref.channel))return res.sendStatus(410)
+     const result=await download(file,request)
+     if(!result)return res.sendStatus(502)
+     return res.type(result.type).send(result.bytes)
+   }catch{return res.sendStatus(503)}
  })
  return reference
 }

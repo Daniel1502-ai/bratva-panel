@@ -32,19 +32,40 @@ function addCard(info,id){
  const summary=document.createElement('summary')
  summary.textContent='Buletin FiveM'
  details.append(summary)
- details.ontoggle=()=>{
-   if(!details.open){details.querySelector('img,small')?.remove();return}
-   const image=new Image()
-   image.alt='Buletinul personajului FiveM'
-   image.style.cssText='display:block;width:100%;margin-top:12px;border-radius:8px'
-   image.onerror=()=>{
-     const note=document.createElement('small')
-     note.textContent='Imagine indisponibilă. Verifică mesajul din Discord.'
-     image.replaceWith(note)
-   }
-   details.append(image)
-   image.src='/fivem-card/'+encodeURIComponent(id)
+ const area=document.createElement('div')
+ details.append(area)
+ let version=0,objectUrl
+ function clear(){
+   version++
+   if(objectUrl)URL.revokeObjectURL(objectUrl)
+   objectUrl=null
+   area.replaceChildren()
  }
+ details.ontoggle=async()=>{
+   clear()
+   if(!details.open||!details.isConnected)return
+   const seq=version
+   area.textContent='Se încarcă buletinul…'
+   try{
+     const response=await fetch('/fivem-card/'+encodeURIComponent(id),{cache:'no-store'})
+     if(seq!==version)return
+     if(!response.ok||response.redirected){
+       const errors={403:'Nu ai acces la acest buletin.',404:'Mesajul original nu a fost găsit.',410:'Atașamentul a fost modificat. Reîncarcă profilul după sincronizare.',502:'Imaginea nu a putut fi descărcată de pe Discord.',503:'Botul nu a putut verifica mesajul. Verifică accesul la canal și istoricul.'}
+       area.textContent=response.redirected?'Reconectează-te la panel.':(errors[response.status]||'Imagine indisponibilă.')+' ('+response.status+')'
+       return
+     }
+     const blob=await response.blob()
+     if(seq!==version)return
+     const image=new Image()
+     image.alt='Buletinul personajului FiveM'
+     image.style.cssText='display:block;width:100%;margin-top:12px;border-radius:8px'
+     image.onerror=()=>{if(seq===version)area.textContent='Imaginea primită nu poate fi afișată.'}
+     objectUrl=URL.createObjectURL(blob)
+     image.src=objectUrl
+     area.replaceChildren(image)
+   }catch{if(seq===version)area.textContent='Conexiune întreruptă. Închide și redeschide buletinul.'}
+ }
+ info.closest('dialog')?.addEventListener('close',clear,{once:true})
  summary.style.cssText='cursor:pointer;color:#ff8592;font-weight:700;padding:10px 0'
  info.append(details)
 }
