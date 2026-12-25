@@ -108,6 +108,41 @@ if(account){
    if(e.key==='Enter'||e.key===' '){e.preventDefault();openMine()}
  })
 }
+async function personalPoints(sheet){
+ const section=document.createElement('section')
+ section.className='personal-points'
+ section.innerHTML='<header><h3>Punctele mele</h3><a href="/punctaj.html">Vezi clasamentul →</a></header><div role="status">Se încarcă punctajul…</div>'
+ sheet.lastElementChild.before(section)
+ const box=section.lastElementChild
+ try{
+   const response=await fetch('/points?brief=1',{cache:'no-store'})
+   if(!response.ok||response.redirected)throw Error()
+   const data=await response.json()
+   const row=data.rows.find(r=>r.id===data.id)
+   if(!row){
+     box.textContent='Punctajul va apărea după includerea în lista Sputnik.'
+     return
+   }
+   const date=d=>d.split('-').reverse().join('.')
+   const end=new Date(Date.parse(data.start)+6*86400000).toISOString().slice(0,10)
+   box.innerHTML='<div class="points-week"><strong></strong><span></span></div><div class="points-goal"></div><small></small>'
+   box.querySelector('strong').textContent=row.total+(row.total===1?' punct':' puncte')
+   box.querySelector('span').textContent=date(data.start)+' – '+date(end)
+   const goal=box.querySelector('.points-goal')
+   goal.textContent=row.status
+   if(row.target){
+     goal.append(' · Minim '+row.min+' p · Avansare '+row.target+' p')
+     const bar=document.createElement('progress')
+     bar.max=row.target
+     bar.value=Math.max(0,Math.min(row.total,row.target))
+     bar.setAttribute('aria-label','Progres către pragul de avansare')
+     goal.append(bar)
+   }
+   box.querySelector('small').textContent='Fond lunar · Metale '+row.counts[0]+'/4 · Sticluțe '+row.counts[1]+'/4'+(data.syncNote?' · '+data.syncNote:'')
+ }catch{
+   box.textContent='Punctaj indisponibil momentan. Redeschide profilul pentru a reîncerca.'
+ }
+}
 async function personalFines(sheet){
  const section=document.createElement('section')
  section.className='personal-fines'
@@ -160,7 +195,7 @@ async function openMine(){
    if(!res.ok||res.redirected)throw Error()
    const data=await res.json()
    if(!sheet.open)return
-   pointBadge(info,data.attendanceId,data.org)
+   if(data.org==='sputnik')personalPoints(sheet)
    personalFines(sheet)
    portrait(info,data.avatar)
    info.querySelector('h2').textContent=data.name||'Membru'
