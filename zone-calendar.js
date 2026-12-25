@@ -104,5 +104,6 @@ function install(app,db,{guild,bot,map,discord,channelId,rosterMember}){
    const missing=lists.length&&!lists.some(l=>l.org===org)
    res.json({days,note:note||(incomplete?'Listă incompletă. Verifică mențiunile și totalul.':missing?'Nu s-a identificat o listă pentru @'+org.toUpperCase()+' în această lună.':'')})
  })
+ return sync
 }
 module.exports={install,calendar,parse}

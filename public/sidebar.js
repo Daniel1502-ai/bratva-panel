@@ -32,6 +32,7 @@
     { href: "/dashboard", label: "Home", icon: "&#127968;" },
     { href: "/bratva-panel", label: "Bratva", icon: "&#128081;" },
     { href: "/sputnik-panel", label: "Sputnik", icon: "&#9889;" },
+    { href: "/punctaj.html", label: "Punctaj", icon: "🏆" },
     { href: "/task", label: "Task", icon: "&#128203;" },
     { href: "/calculator", label: "Calculator", icon: "&#128176;" },
     { href: "/invoiri-panel", label: "&#206;nvoiri", icon: "&#128197;" },

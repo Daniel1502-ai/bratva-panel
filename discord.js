@@ -260,7 +260,7 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
    res.set('X-Discord-Sync',list?'ok':'cached')
    if(req.method==='POST'){
      if(org==='sputnik' ? !req.session.user.editSputnik : !req.session.user.manage.includes(org))return res.sendStatus(403)
-     const audit={}
+     const audit={onTask:(id,on)=>points.task(id,on,req.session.discordId)}
      const revision=roster.save(org,req.body,req.get('X-Roster-Version'),audit)
      if(!revision)return res.status(409).send('Lista s-a schimbat. Reîncarcă pagina înainte de salvare.')
      if(audit.removed)notifyPanel('admin',org,'Ștergere din tabel',deletion(req,'Rânduri manuale eliminate: '+audit.removed))
@@ -305,11 +305,18 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
    res.json({avatar:u.avatar,name:row?.nume||u.displayName,discordName:u.displayName,org,rank:u.rank,cnp:u.cnp,phone:row?.telefon,
      hasCard:org==='bratva'&&!!row&&!!cardRef(id),attendanceId:row?id:null,siteManager:u.siteManager})
  })
- require('./zone-calendar').install(app,db,{
+ const zone=require('./zone-calendar').install(app,db,{
    guild,bot,map,discord,channelId:env.DISCORD_ZONE_CHANNEL_ID,
    rosterMember:async(id,org)=>{
      await refresh()
      return list&&visible(list).find(m=>m.id===id&&m.rosterOrg===org)
+   }
+ })
+ const points=require('./points').install(app,db,{
+   guild,bot,client_id,zone,notify:notifyPanel,permission:roles=>access(roles,map),
+   members:async()=>{
+     await refresh()
+     return list&&[...visible(list),...list.filter(m=>!m.rosterOrg)]
    }
  })
  app.get('/sputnik-hidden',leader,(req,res)=>{

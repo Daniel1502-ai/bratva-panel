@@ -115,13 +115,14 @@ module.exports=function createRoster(db){
     const rows=read(org)
     if(!Array.isArray(body)||revision!==hash(rows))return false
     const managed=new Map(rows.filter(r=>r.discordId).map(r=>[r.discordId,r]))
-    const output=[]
+    const output=[],changes=[]
     for(const entry of body){
       const r=project(entry,org)
       if(r.discordId){
         const old=managed.get(r.discordId)
         if(!old)return false
         if(org==='sputnik' && entry.vesta==null)r.vesta=old.vesta
+        if(org==='sputnik'&&old.task!==r.task)changes.push([r.discordId,r.task==='Da'])
         managed.delete(r.discordId)
         for(const key of ['nume','cnp','grad'])r[key]=old[key]
       }
@@ -132,6 +133,7 @@ module.exports=function createRoster(db){
       const count=entries=>entries.filter(e=>!e.discordId&&(e.nume.trim()||e.cnp.trim()||e.telefon.trim())).length
       audit.removed=Math.max(0,count(rows)-count(output))
     }
+    for(const args of changes)audit?.onTask?.(...args)
     write(org,output)
     return hash(output)
   })

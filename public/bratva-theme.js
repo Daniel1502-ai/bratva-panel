@@ -1,5 +1,6 @@
 (()=>{
 const paths={
+punctaj:'M7 3h10v7a5 5 0 0 1-10 0ZM7 5H3v2a5 5 0 0 0 4 5m10-7h4v2a5 5 0 0 1-4 5M12 15v6m-5 0h10',
 dashboard:'M3 10 12 3l9 7v11h-7v-7h-4v7H3Z',
 bratva:'M3 6l5 5 4-8 4 8 5-5-2 12H5ZM6 21h12',
 sputnik:'M14 2 4 14h7l-1 8 10-13h-7Z',
@@ -26,6 +27,19 @@ function photo(host,url,lazy=false){
  image.onerror=()=>image.remove()
  image.src=url
  host.append(image)
+}
+async function pointBadge(info,id,org){
+ if(!id||org!=='sputnik')return
+ try{
+   const data=await (await fetch('/points?brief=1')).json()
+   const row=data.rows.find(r=>r.id===id)
+   if(!row)return
+   const a=document.createElement('a')
+   a.href='/punctaj.html'
+   a.style.cssText='display:block;color:#ff7685;margin-top:16px;font-weight:700'
+   a.textContent=row.total+' p · '+row.status+' →'
+   info.append(a)
+ }catch{}
 }
 function addCard(info,id){
  const details=document.createElement('details')
@@ -146,6 +160,7 @@ async function openMine(){
    if(!res.ok||res.redirected)throw Error()
    const data=await res.json()
    if(!sheet.open)return
+   pointBadge(info,data.attendanceId,data.org)
    personalFines(sheet)
    portrait(info,data.avatar)
    info.querySelector('h2').textContent=data.name||'Membru'
@@ -258,6 +273,7 @@ function profile(row){
  info.className='profile-data'
  cal.className='zone-cal'
  info.append(...sheet.childNodes)
+ pointBadge(info,row.dataset.discordId,document.body.dataset.roster.toLowerCase())
  avatarData.then(data=>{
    const id=row.dataset.discordId
    portrait(info,data.avatars?.[id])
