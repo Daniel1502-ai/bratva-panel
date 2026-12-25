@@ -81,7 +81,9 @@ function install(app,db,{members,zone,notify,bot,guild,client_id,permission,crea
    const d=today()
    for(const {ref,uid,kind,qty=0,amount=0,note='',evidence='',direct=false} of items){
      if(!member(uid)||!Object.hasOwn(labels,kind)||['task','zona'].includes(kind))fail('Membru sau activitate invalidă.')
-     if(direct?(!judge(actor)||actor.id===uid&&kind!=='corectie'):actor.id!==uid)fail('Acces refuzat.')
+     if(kind==='livrare'){
+       if(direct||!allowed(actor))fail('Livrarea necesită validare.')
+     }else if(direct?(!judge(actor)||actor.id===uid&&kind!=='corectie'):actor.id!==uid)fail('Acces refuzat.')
      if(kind==='corectie'&&(!admin(actor)||!note.trim()||!Number.isInteger(qty)||!qty||Math.abs(qty)>500))fail('Introdu motivul și o corecție între -500 și 500.')
      if(kind==='patrula'&&clock().slice(11,16)<'00:20')fail('Prezența se confirmă după 00:20.')
      if(!Number.isSafeInteger(qty)||!Number.isSafeInteger(amount)||kind==='livrare'&&(amount<=0||qty<100)||['tinut','ajutat'].includes(kind)&&(qty<30||qty>1440))fail('Verifică durata, cantitatea și suma.')

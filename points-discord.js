@@ -26,7 +26,7 @@ module.exports=function bridge({bot,guild,client_id,permission,link,refresh,labe
    ['clasament','Top Sputnik'],
    ['activitate','Solicită validare',[choice(['razie','prins','tinut','ajutat','eveniment','jaf']),{...integer('minute','Durată craft/farm',30,1440),required:false},proof]],
    ['fond','Contribuție la fond',[choice(['metale','sticle']),proof]],
-   ['livrare','Livrare finalizată',[integer('cantitate','Bucăți livrate',100,10000000),integer('valoare','Valoare totală în dolari',1,1000000000000),proof]],
+   ['livrare','Înregistrează livrarea unui membru Sputnik',[{type:6,name:'livrator',description:'Membrul Sputnik care a livrat și primește punctele',required:true},integer('cantitate','Bucăți livrate',100,10000000),integer('valoare','Valoare totală în dolari',1,1000000000000),proof]],
    ['bancomat','Confirmare cutie predată',[proof]],
    ['prezenta','Confirmă o activitate colectivă ca insignă',[choice(group)]]
  ].map(([name,description,options=[]])=>({name,description,options}))
@@ -85,6 +85,7 @@ module.exports=function bridge({bot,guild,client_id,permission,link,refresh,labe
    const buttons=pending?[button('Aprobă',3,'ok',r),button('Respinge',4,'no',r)]:[]
    let content='**'+labels[r.kind]+'** · <@'+r.uid+'> · +'+r.pts+' p · '+r.day
    if(r.kind==='livrare'){
+     content+='\nÎnregistrată de <@'+r.author+'>'
      content+='\n'+r.qty+' buc. · '+r.amount+' $ · 10% = '+(r.amount/10)+' $'
      if(r.state==='ok'&&!r.paid)buttons.push(button('Confirmă plata',3,'paid',r))
      if(r.paid)content+=' · Achitat de <@'+r.paid+'>'
@@ -142,7 +143,9 @@ module.exports=function bridge({bot,guild,client_id,permission,link,refresh,labe
      const kind=opts.tip||cmd
      if(['tinut','ajutat'].includes(kind)&&!opts.minute)fail('Completează minutele.')
      const evidence=i.data.resolved?.attachments?.[opts.dovada]?.url||''
-     submit(actor,[{ref:i.id,uid:id,kind,qty:opts.cantitate||(['tinut','ajutat'].includes(kind)?opts.minute:0),amount:opts.valoare||0,evidence}])
+     const uid=cmd==='livrare'?opts.livrator:id
+     if(cmd==='livrare'&&(!uid||!member(uid)))fail('Selectează la livrator un membru activ din lista Sputnik.')
+     submit(actor,[{ref:i.id,uid,kind,qty:opts.cantitate||(['tinut','ajutat'].includes(kind)?opts.minute:0),amount:opts.valoare||0,evidence}])
      try{
        const message=await api('/channels/'+i.channel_id+'/messages',card(find(i.id)))
        link(i.id,i.channel_id,message.id)
