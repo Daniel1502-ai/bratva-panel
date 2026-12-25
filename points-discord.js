@@ -2,12 +2,19 @@ module.exports=function bridge({bot,guild,client_id,permission,link,refresh,labe
  let ready=false,rooms={},registered=false
  const normal=s=>s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'')
  const names=['punctaj-sputnik','evidenta-bancomate']
- const status=()=>!ready?'Bot punctaj deconectat':!registered?'Înregistrare comenzi în curs':names.filter(n=>!rooms[n]).map(n=>'Verifică #'+n).join(' · ')
+ const status=()=>!ready?'Bot punctaj deconectat':!registered?progress:names.filter(n=>!rooms[n]).map(n=>'Verifică #'+n).join(' · ')
  async function api(path,body,method=body?'POST':'GET',auth=true){
    const headers={'Content-Type':'application/json'}
    if(auth)headers.Authorization='Bot '+bot
    const response=await fetch('https://discord.com/api/v10'+path,{method,headers,body:JSON.stringify(body),signal:AbortSignal.timeout(9000)})
-   if(!response.ok)throw Error('Discord '+response.status)
+   if(!response.ok){
+     const err=Error('Discord '+response.status)
+     if(response.status===429){
+       const data=await response.json().catch(()=>({}))
+       err.delay=Math.ceil(1000*(Number(data.retry_after||response.headers.get('retry-after'))||5))+300
+     }
+     throw err
+   }
    if(response.status!==204)return response.json()
  }
  const choice=keys=>({type:3,name:'tip',description:'Selectează activitatea',required:true,choices:keys.map(value=>({name:labels[value],value}))})
@@ -23,7 +30,25 @@ module.exports=function bridge({bot,guild,client_id,permission,link,refresh,labe
    ['bancomat','Confirmare cutie predată',[proof]],
    ['prezenta','Confirmă o activitate colectivă ca insignă',[choice(group)]]
  ].map(([name,description,options=[]])=>({name,description,options}))
- let configuring=false
+ let configuring=false,progress='Înregistrare comenzi în curs',retryAt=0
+ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+ async function commandApi(path,body){
+   for(let attempt=0;;attempt++){
+     if(retryAt>Date.now())await sleep(retryAt-Date.now())
+     try{return await api(path,body)}
+     catch(e){
+       if(!e.delay)throw e
+       retryAt=Date.now()+e.delay
+       if(attempt>=2)throw e
+     }
+   }
+ }
+ // Discord may reorder keys, omit false flags or include extra default fields.
+ function matches(expected,actual){
+   if(Array.isArray(expected))return Array.isArray(actual)&&expected.length===actual.length&&expected.every((v,i)=>matches(v,actual[i]))
+   if(expected&&typeof expected==='object')return Object.entries(expected).every(([k,v])=>matches(v,actual?.[k]??(k==='required'?false:undefined)))
+   return expected===actual
+ }
  async function setup(){
    if(configuring)return
    configuring=true
@@ -33,17 +58,24 @@ module.exports=function bridge({bot,guild,client_id,permission,link,refresh,labe
        const hits=channels.filter(c=>c.type===0&&normal(c.name)===normal(name))
        rooms[name]=hits.length===1?hits[0].id:null
      }
-     if(!registered){
-       const path='/applications/'+client_id+'/guilds/'+guild+'/commands'
-       const existing=await api(path)
-       for(const cmd of commands){
-         const old=existing.find(c=>c.name===cmd.name&&c.type===1)
-         if(old&&old.description===cmd.description&&JSON.stringify(old.options||[])===JSON.stringify(cmd.options))continue
-         await api(path,cmd)
-       }
-       registered=true
+   }catch(e){console.warn('Camere punctaj',e.message)}
+   try{
+     const path='/applications/'+client_id+'/guilds/'+guild+'/commands'
+     let existing=await commandApi(path)
+     const lookup=cmd=>existing.find(c=>c.name===cmd.name&&c.type===1)
+     const pending=commands.filter(cmd=>{
+       const old=lookup(cmd)
+       return !old||!matches(cmd,{...old,options:old.options||[]})
+     }).sort((a,b)=>Number(!!lookup(a))-Number(!!lookup(b)))
+     for(const cmd of pending){
+       try{await commandApi(path,cmd)}
+       catch(e){console.warn('Comandă /'+cmd.name,e.message)}
      }
-   }catch(e){console.warn('Configurare punctaj amânată',e.message)}
+     if(pending.length)existing=await commandApi(path)
+     const missing=commands.filter(c=>!lookup(c)).map(c=>'/'+c.name)
+     registered=!missing.length
+     progress=registered?'Comenzi înregistrate':'Lipsesc în Discord: '+missing.join(', ')
+   }catch(e){progress='Verificare comenzi amânată';console.warn(progress,e.message)}
    finally{configuring=false}
  }
  const safe={allowed_mentions:{parse:[]}}
