@@ -1,4 +1,4 @@
-const ranks={Krysha:[10,20],Svyaznoi:[20,25],Shestyorka:[25,30],Polkovnik:[30,35],Knyaz:[0,null]}
+const ranks={Krysha:[15,25],Svyaznoi:[15,25],Shestyorka:[25,30],Polkovnik:[25,30],Knyaz:[0,null]}
 const labels={zona:'Prezență zonă',task:'Task predat',sedinta:'Ședință',razie:'Razie câștigată',eveniment:'Eveniment',bancomat:'Bancomat câștigat',jaf:'Prezență jaf',patrula:'Patrulă 00:20',prins:'Prins jefuitor',tinut:'Ținut craft/farm',ajutat:'Ajutat craft/farm',livrare:'Livrare',metale:'20 sulf + 20 cupru',sticle:'5 sticluțe din fiecare culoare',corectie:'Corecție'}
 const funds=['metale','sticle']
 const local=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Bucharest',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
@@ -28,9 +28,10 @@ function score(kind,n){
  if(['tinut','ajutat'].includes(kind))return Math.floor(n/30)
  return 1
 }
-function summary(member,total,days,counts){
- const [base,target]=ranks[member.rank]
- const min=Math.ceil(base*(7-days)/7)
+function summary(member,total,days,counts,archive=null){
+ const [base,goal]=ranks[member.rank]
+ const target=archive?archive.target:goal
+ const min=archive?archive.min:Math.ceil(base*(7-days)/7)
  const status=!base?'Scutit':days===7?'Învoit integral':total<min?'Sub minim':total<target?'Grad menținut':counts.every(Boolean)?'Eligibil':'Fond incomplet'
  return {...member,total,days,counts,min,target,status}
 }
@@ -108,7 +109,7 @@ function install(app,db,{members,zone,notify,bot,guild,client_id,permission,crea
          const rows=JSON.parse(old),m=rows.find(x=>x.id===row.uid)
          if(!m)fail('Membru absent din arhivă.')
          if(funds.includes(row.kind)&&row.day.slice(0,7)===shift(start,6).slice(0,7))m.counts[funds.indexOf(row.kind)]++
-         Object.assign(m,summary(m,m.total+row.pts,m.days,m.counts))
+         Object.assign(m,summary(m,m.total+row.pts,m.days,m.counts,m))
          sql('UPDATE sp_week SET archive=? WHERE start=?').run(JSON.stringify(rows.sort((a,b)=>b.total-a.total)),start)
        }
      }
