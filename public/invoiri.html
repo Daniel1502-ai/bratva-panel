@@ -181,7 +181,7 @@
 
   <div class="layout">
     <div class="panel">
-      <div class="panel-head">Postează învoire</div>
+      <div class="panel-head" id="postTitle">Postează învoire</div>
       <div class="panel-body">
         <div class="msg error" id="formErr"></div>
         
@@ -211,7 +211,7 @@
       </div>
     </div>
     <div class="panel">
-      <div class="panel-head list-head">Învoiri postate <small id="count" role="status"></small></div>
+      <div class="panel-head list-head">Învoiri postate <div class="quick" id="leaveFaction" role="group" aria-label="Facțiune" style="display:none"><button type="button" data-org="bratva">Bratva</button><button type="button" data-org="sputnik">Sputnik</button></div><small id="count" role="status"></small></div>
       <div class="tools">
         <input type="search" id="searchLeaves" aria-label="Caută membru" placeholder="Caută după nume…">
         <select id="statusFilter" aria-label="Filtrează după status">
@@ -270,6 +270,18 @@ function interval(){
  const start=point(startDate,startTime),end=point(endDate,endTime)
  return {startDate,startTime,endDate,endTime,start,minutes:(end-start)/60000}
 }
+let faction
+function selectFaction(org){
+ faction=org
+ for(const btn of byId('leaveFaction').querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.org===org))
+ const foreign=org!==user.org
+ byId('myLeaves').checked=false
+ byId('myLeaves').disabled=foreign
+ byId('listBody').replaceChildren()
+ items=[]
+ byId('count').textContent='Se încarcă…'
+ load()
+}
 let preset=120,saving=false,items=[],version=0
 function preview(){
  const {start,minutes,endDate,startDate,endTime}=interval()
@@ -318,7 +330,12 @@ async function init(){
  byId('searchLeaves').oninput=renderLeaves
  byId('myLeaves').onchange=byId('statusFilter').onchange=renderLeaves
  chooseDay(0)
- load()
+ if(['bratva','sputnik'].includes(user.org)){
+   byId('postTitle').textContent='Postează învoire · '+(user.org==='bratva'?'Bratva':'Sputnik')
+   byId('leaveFaction').style.display='flex'
+   for(const btn of byId('leaveFaction').querySelectorAll('button'))btn.onclick=()=>selectFaction(btn.dataset.org)
+ }
+ selectFaction(user.org)
  setInterval(()=>{if(!document.hidden&&!byId('listBody').contains(document.activeElement))load()},60000)
 }
 const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
@@ -358,7 +375,7 @@ function renderLeaves(){
      b.onclick=()=>showMotiv(b);reason.append(b)
    }else reason.textContent='—'
    const actions=tr.insertCell()
-   if(user.role==='leader'||it.userId===user.id){
+   if(faction===user.org&&(user.role==='leader'||it.userId===user.id)){
      const btn=document.createElement('button')
      btn.className='btn-del';btn.textContent='🗑';btn.title='Șterge învoirea'
      btn.onclick=()=>del(it.id);actions.append(btn)
@@ -368,13 +385,13 @@ function renderLeaves(){
 async function load(){
  const seq=++version
  try{
-   const r=await fetch('/invoiri',{cache:'no-store'})
+   const r=await fetch('/invoiri?faction='+encodeURIComponent(faction),{cache:'no-store'})
    if(!r.ok)throw Error()
    const rows=await r.json()
    if(seq!==version)return
    items=rows
    renderLeaves()
- }catch{showToast('Lista nu a putut fi actualizată.')}
+ }catch{if(seq===version)byId('count').textContent='Lista nu a putut fi actualizată.'}
 }
 async function submitInvoire(){
  if(saving)return
@@ -390,7 +407,7 @@ async function submitInvoire(){
    if(byId('fReason').value.trim()===motiv)byId('fReason').value=''
    byId('searchLeaves').value=byId('statusFilter').value=''
    showToast('✓ Învoire postată')
-   load()
+   selectFaction(user.org)
  }catch{showToast('Verifică lista înainte să încerci din nou.')}
  finally{saving=false;preview()}
 }

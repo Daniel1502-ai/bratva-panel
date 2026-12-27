@@ -718,9 +718,13 @@ function getActiveInvoireCnps(org) {
 }
 
 app.get("/invoiri", requireAuth, (req, res) => {
-    const userOrg = (req.session.user.org || 'bratva').toLowerCase();
+    const own=(req.session.user.org || 'bratva').toLowerCase()
+    const userOrg=req.query.faction??own
+    if(userOrg!==own && (!req.session.discordId || !['bratva','sputnik'].includes(own) || !['bratva','sputnik'].includes(userOrg)))return res.sendStatus(403)
+    res.set('Cache-Control','private, no-store')
+    const fields=userOrg===own?'*':"COALESCE(NULLIF(nume,''),username) AS nume,startDate,startTime,ora,endDate,endTime"
     const rows = db.prepare(`
-        SELECT * FROM invoiri
+        SELECT ${fields} FROM invoiri
         WHERE COALESCE(org,'bratva')=?
         ORDER BY startDate DESC, COALESCE(startTime, ora, '00:00') DESC, id DESC
     `).all(userOrg);
