@@ -38,9 +38,20 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
  const normalize=name=>name.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
  let nextSync=0
  async function resolveRoles(){
-   if(knownRoles.every(r=>valid(map[r])) || Date.now()<nextSync)return
+   if(Date.now()<nextSync)return
    nextSync=Date.now()+60000
-   const roles=await discord('/guilds/'+guild+'/roles',{headers:{Authorization:'Bot '+bot}})
+   const roles=await discord('/guilds/'+guild+'/roles',{headers:{Authorization:'Bot '+bot}}).catch(err=>{
+     if(requiredRoles.every(k=>valid(map[k])))return null
+     throw err
+   })
+   if(!roles)return
+   const configured=JSON.parse(env.DISCORD_ROLES||'{}')
+   for(const rank of ['Knyaz','SPUTNIK']){
+     if(configured[rank]||!valid(map[rank])||roles.some(r=>r.id===map[rank]))continue
+     const hits=roles.filter(r=>!r.managed&&[rank,serverNames[rank]].filter(Boolean).some(n=>normalize(n)===normalize(r.name)))
+     if(hits.length!==1||!valid(hits[0].id)||Object.values(map).includes(hits[0].id))continue
+     if(db.prepare('UPDATE discord_roles SET roleId=? WHERE guild=? AND rank=? AND roleId=?').run(hits[0].id,guild,rank,map[rank]).changes)map[rank]=hits[0].id
+   }
    for(const rank of knownRoles){
      if(valid(map[rank]))continue
      const hits=roles.filter(r=>!r.managed && (rank==='Manager Site' ? r.name==='Manager Site' : [rank,serverNames[rank]].filter(Boolean).some(name=>normalize(r.name)===normalize(name))))
@@ -280,7 +291,7 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
    await refresh()
    const rows=list?visible(list).filter(m=>m.rosterOrg===org):[]
    const cards=org==='bratva'?rows.filter(m=>(u.manage?.includes('bratva')||m.id===req.session.discordId)&&cardRef(m.id)).map(m=>m.id):[]
-   res.json({cards,self:u.avatar,avatars:Object.fromEntries(rows.map(m=>[m.id,m.avatar]))})
+   res.json({cards,self:u.avatar,names:org==='sputnik'?Object.fromEntries(rows.map(m=>[m.id,m.name])):{},avatars:Object.fromEntries(rows.map(m=>[m.id,m.avatar]))})
  })
  app.get('/my-profile',async(req,res)=>{
    res.set('Cache-Control','private, no-store')
@@ -342,26 +353,38 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
  }))
  app.get('/discord-directory',leader,wrap(async(req,res)=>{
    const manage=req.session.user.manage
+   expires=0
    await refresh()
    if(!list)return res.sendStatus(503)
+   const hidden=new Set(db.prepare('SELECT discordId FROM sputnik_hidden').all().map(r=>r.discordId))
    const claims=db.prepare('SELECT * FROM discord_claims').all()
-   res.json(list.filter(m=>manage.includes(m.org)&&(m.rosterOrg||claims.some(c=>c.discordId===m.id))).map(m=>({...m,cnp:lookup.get(m.id)?.cnp,claim:claims.find(r=>r.discordId===m.id)?.cnp})))
+   res.json(list.filter(m=>manage.includes(m.org)&&(m.rosterOrg||claims.some(c=>c.discordId===m.id))).map(m=>({...m,hidden:m.rosterOrg==='sputnik'&&hidden.has(m.id),tableName:m.contact?.name,cnp:lookup.get(m.id)?.cnp,claim:claims.find(r=>r.discordId===m.id)?.cnp})))
  }))
  app.post('/discord-claims',leader,wrap(async(req,res)=>{
    const {id,cnp,approve}=req.body
+   const stop=(error,status=409)=>res.status(status).json({error})
+   if(typeof approve!=='boolean'||!valid(id)||typeof cnp!=='string')return stop('Cerere invalidă.',400)
    const org=db.prepare('SELECT org FROM discord_claims WHERE discordId=?').get(id)?.org
-   if(!valid(id)||id===req.session.discordId||typeof cnp!=='string')return res.sendStatus(400)
+   if(!org)return stop('Cererea nu mai există. Actualizează lista.')
+   if(id===req.session.discordId)return stop('Nu îți poți aproba propria cerere.',403)
    const reviewer=await profile(req.session.discordId,true)
-   if(!reviewer?.manage.includes(org))return res.sendStatus(403)
-   if(approve===true && (await profile(id,true))?.org!==org)return res.sendStatus(403)
+   if(!reviewer?.manage.includes(org))return stop('Nu ai acces la cererile acestei facțiuni.',403)
+   const target=approve?await profile(id,true):null
+   if(approve===true && target?.org!==org)return stop('Gradul sau facțiunea Discord s-a schimbat. Actualizează lista.',403)
    const claim=db.prepare('SELECT * FROM discord_claims WHERE discordId=? AND cnp=? AND org=?').get(id,cnp,org)
-   if(!claim||lookup.get(id))return res.sendStatus(409)
+   if(!claim)return stop('Cererea s-a schimbat. Actualizează lista.')
+   if(lookup.get(id))return stop('Acest Discord are deja un cont asociat.')
    if(approve===true){
      const rows=db.prepare("SELECT * FROM users WHERE ltrim(trim(cnp),'0')=?").all(cnp)
-     if(rows.length>1||rows[0]?.discordId||rows[0]?.org==='service')return res.sendStatus(409)
+     if(rows.length>1)return stop('Mai multe conturi au acest CNP. Verifică duplicatele.')
+     if(rows[0]?.discordId)return stop('CNP-ul este deja asociat altui cont Discord.')
+     if(rows[0]?.org==='service')return stop('CNP rezervat unui cont Service.')
      const tables=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().filter(t=>/^(bratva|sputnik\d*|service)$/.test(t.name))
      const groups=new Set(tables.filter(t=>db.prepare("SELECT 1 FROM "+t.name+" WHERE ltrim(trim(cnp),'0')=?").get(cnp)).map(t=>t.name.replace(/\d+$/,'')))
-     if(groups.size ? groups.size!==1||!groups.has(org) : rows[0]?.org!==org)return res.sendStatus(409)
+     if(groups.size>1||groups.has('service'))return stop('CNP prezent în mai multe facțiuni sau în Service. Verifică tabelele.')
+     if(groups.size&&!groups.has(org))return stop('CNP-ul figurează în tabelul '+[...groups][0]+', iar cererea este pentru '+org+'. Verifică vechea înregistrare.')
+     if(!groups.size&&!rows.length&&target.rosterOrg!==org)return stop('Înregistrarea veche nu mai există. Membrul poate relua conectarea cu același CNP.')
+     if(!groups.size&&rows.length&&rows[0].org!==org)return stop('Contul vechi aparține altei facțiuni. Verifică identitatea și organizația înainte de transfer.')
      if(rows.length)db.prepare("UPDATE users SET discordId=?,org=?,role='member' WHERE id=?").run(id,org,rows[0].id)
      else db.prepare("INSERT INTO users(username,password,role,org,cnp,discordId) VALUES (?,'','member',?,?,?)").run('dc_'+id,org,cnp,id)
    }

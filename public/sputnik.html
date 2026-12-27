@@ -443,7 +443,7 @@
   </div>
 
   <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0;color:#a8afc1;font:14px system-ui">
-<input id="rosterSearch" type="search" aria-label="Caută în tabel" placeholder="Nume, grad sau CNP" oninput="filterRoster()" style="color:inherit;background:#14151b;border:1px solid #ffffff24;border-radius:8px;padding:10px 14px;max-width:100%">
+<input id="rosterSearch" type="search" aria-label="Caută în tabel" placeholder="Nume, Discord, grad sau CNP" oninput="filterRoster()" style="color:inherit;background:#14151b;border:1px solid #ffffff24;border-radius:8px;padding:10px 14px;max-width:100%">
 <select id="rosterSource" aria-label="Sursa datelor" onchange="filterRoster()" style="background:#14151b;color:inherit;padding:10px;border:1px solid #ffffff24;border-radius:8px"><option value="">Toți</option><option value="discord">Discord</option><option value="manual">Manual</option><option value="pending">Discord fără CNP</option></select>
 <span id="rosterTotals"></span></div>
 <div class="table-wrap" style="overflow-x:auto">
@@ -727,6 +727,7 @@ function setupSputnikInvoireRefresh(){
   });
 }
 
+let discordNames={}
 function filterRoster(){
  const q=document.getElementById('rosterSearch').value.toLowerCase().trim()
  const source=document.getElementById('rosterSource').value
@@ -735,7 +736,7 @@ function filterRoster(){
    const name=cell(1),cnp=cell(2),grad=tr.querySelector('.grade-select')?.value||tr.querySelector('.grade-text')?.textContent||''
    const dc=!!tr.dataset.discordId
    const show=!source||(source==='discord'&&dc)||(source==='manual'&&!dc&&name&&name!=='—')||(source==='pending'&&dc&&(!cnp||cnp==='—'))
-   tr.style.display=show&&[name,cnp,grad].join(' ').toLowerCase().includes(q)?'':'none'
+   tr.style.display=show&&[name,cnp,grad,tr.dataset.discordId,discordNames[tr.dataset.discordId]].join(' ').toLowerCase().includes(q)?'':'none'
  }
 }
 function createRows(data=[]){
@@ -824,6 +825,7 @@ function createRows(data=[]){
 
 async function load(){
   showHidden().catch(()=>{})
+  fetch("/member-avatars?org=sputnik").then(r=>r.json()).then(data=>{discordNames=data.names||{};filterRoster()}).catch(()=>{})
   const res = await fetch("/sputnik-all");
   const data = await res.json();
   rosterVersion=res.headers.get('X-Roster-Version')||''

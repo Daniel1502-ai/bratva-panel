@@ -16,7 +16,7 @@ let rows=[]
 function el(tag,text,parent){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
 function render(){
  main.replaceChildren()
- const visible=rows.filter(m=>[m.name,m.id,m.rank,m.cnp,m.claim].join(' ').toLowerCase().includes(search.value.toLowerCase()))
+ const visible=rows.filter(m=>[m.name,m.tableName,m.id,m.rank,m.cnp,m.claim].join(' ').toLowerCase().includes(search.value.toLowerCase()))
  info.textContent=visible.length+' membri · '+rows.filter(m=>m.claim).length+' cereri de asociere'
  for(const m of visible){
  const card=el('article','',main),who=el('div','',card)
@@ -27,6 +27,18 @@ function render(){
    img.src=m.avatar;who.append(img)
  }
  el('b',m.name,who);el('small',m.id,who);el('span',m.rank,card)
+ if(m.tableName&&m.tableName!==m.name)el('small','În joc · '+m.tableName,who)
+ if(m.hidden){
+   el('small','Ascuns din tabelul Sputnik',who)
+   const restore=el('button','Readaugă în Sputnik',who)
+   restore.onclick=async()=>{
+     if(!confirm('Readaugi '+m.name+' în tabelul Sputnik?'))return
+     const r=await fetch('/sputnik-hidden',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:m.id,hide:false})})
+     if(r.ok&&!r.redirected)await load()
+     else alert('Nu s-a putut restabili membrul. Verifică accesul și sincronizarea.')
+   }
+ }else if(!m.rosterOrg)el('small','În afara tabelului · verifică rolul de bază '+m.org.toUpperCase()+' și gradul.',who)
+ else el('small','Tabel · '+m.rosterOrg.toUpperCase(),who)
  el('div',m.cnp?'CNP '+m.cnp:m.claim?'Solicită CNP '+m.claim:'Fără cont asociat',card)
  if(m.claim&&!m.cnp)for(const approve of [true,false]){
  const btn=el('button',approve?'Aprobă':'Respinge',card)
@@ -34,8 +46,11 @@ function render(){
  btn.onclick=async()=>{
  if(!confirm((approve?'Aprobi':'Respingi')+' asocierea lui '+m.name+' cu CNP '+m.claim+'?'))return
  const r=await fetch('/discord-claims',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:m.id,cnp:m.claim,approve})})
- if(r.ok)await load()
- else alert('Asociere blocată. Verifică organizația, CNP-ul și conturile existente.')
+ if(r.ok&&!r.redirected)await load()
+ else {
+   const result=await r.json().catch(()=>({}))
+   alert(result.error||('Asociere nereușită ('+r.status+'). Verifică sesiunea și conexiunea Discord.'))
+ }
  }
  }
  }
