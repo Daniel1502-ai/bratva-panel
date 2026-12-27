@@ -361,7 +361,8 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
    res.json(list.filter(m=>manage.includes(m.org)&&(m.rosterOrg||claims.some(c=>c.discordId===m.id))).map(m=>({...m,hidden:m.rosterOrg==='sputnik'&&hidden.has(m.id),tableName:m.contact?.name,cnp:lookup.get(m.id)?.cnp,claim:claims.find(r=>r.discordId===m.id)?.cnp})))
  }))
  app.post('/discord-claims',leader,wrap(async(req,res)=>{
-   const {id,cnp,approve}=req.body
+   const {id,cnp,approve,transfer}=req.body||{}
+   let old,from
    const stop=(error,status=409)=>res.status(status).json({error})
    if(typeof approve!=='boolean'||!valid(id)||typeof cnp!=='string')return stop('Cerere invalidă.',400)
    const org=db.prepare('SELECT org FROM discord_claims WHERE discordId=?').get(id)?.org
@@ -384,12 +385,33 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
      if(groups.size>1||groups.has('service'))return stop('CNP prezent în mai multe facțiuni sau în Service. Verifică tabelele.')
      if(groups.size&&!groups.has(org))return stop('CNP-ul figurează în tabelul '+[...groups][0]+', iar cererea este pentru '+org+'. Verifică vechea înregistrare.')
      if(!groups.size&&!rows.length&&target.rosterOrg!==org)return stop('Înregistrarea veche nu mai există. Membrul poate relua conectarea cu același CNP.')
-     if(!groups.size&&rows.length&&rows[0].org!==org)return stop('Contul vechi aparține altei facțiuni. Verifică identitatea și organizația înainte de transfer.')
-     if(rows.length)db.prepare("UPDATE users SET discordId=?,org=?,role='member' WHERE id=?").run(id,org,rows[0].id)
-     else db.prepare("INSERT INTO users(username,password,role,org,cnp,discordId) VALUES (?,'','member',?,?,?)").run('dc_'+id,org,cnp,id)
-   }
-   db.prepare('DELETE FROM discord_claims WHERE discordId=?').run(id)
-   notifyPanel('admin',org,approve===true?'Asociere aprobată':'Asociere respinsă','Cont Discord: <@'+id+'>')
+     old=rows[0]
+     if(old&&old.org!==org){
+       from=old.org
+       if(!['bratva','sputnik'].includes(from)||!['bratva','sputnik'].includes(org))return stop('Facțiunea veche necesită verificare manuală.')
+       if(!reviewer.manage.includes(from))return stop('Transferul necesită Manager Site sau administrarea ambelor facțiuni.',403)
+       if(target.rosterOrg!==org)return stop('Verifică rolul de bază '+org.toUpperCase()+' și gradul Discord înainte de transfer.')
+       const key=JSON.stringify([req.session.discordId,id,cnp,old.id,from,org])
+       if(transfer===undefined){
+         const token=randomBytes(24).toString('hex')
+         req.session.claimTransfer={key,token,until:Date.now()+180000}
+         return res.status(409).json({transfer:token,from,to:org})
+       }
+       const pending=req.session.claimTransfer
+       if(!pending||pending.key!==key||pending.token!==transfer||pending.until<=Date.now())return stop('Confirmarea a expirat sau datele s-au schimbat. Reia aprobarea.')
+     }else if(transfer!==undefined)return stop('Contul s-a schimbat. Reia aprobarea.')
+   }else if(transfer!==undefined)return stop('Cerere invalidă.',400)
+   db.transaction(()=>{
+     if(approve){
+       if(old){
+         const result=db.prepare("UPDATE users SET discordId=?,org=?,role='member' WHERE id=? AND org=? AND COALESCE(discordId,'')='' AND ltrim(trim(cnp),'0')=?").run(id,org,old.id,old.org,cnp)
+         if(result.changes!==1)throw Error('Cont modificat')
+       }else db.prepare("INSERT INTO users(username,password,role,org,cnp,discordId) VALUES (?,'','member',?,?,?)").run('dc_'+id,org,cnp,id)
+     }
+     if(db.prepare('DELETE FROM discord_claims WHERE discordId=? AND cnp=? AND org=?').run(id,cnp,org).changes!==1)throw Error('Cerere modificată')
+   }).immediate()
+   delete req.session.claimTransfer
+   notifyPanel('admin',org,from?'Transfer aprobat · '+from+' → '+org:approve?'Asociere aprobată':'Asociere respinsă','Cont Discord: <@'+id+'> · Decizie: <@'+req.session.discordId+'>')
    expires=0
    res.sendStatus(200)
  }))

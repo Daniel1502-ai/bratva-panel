@@ -45,12 +45,26 @@ function render(){
  if(approve)btn.className='ok'
  btn.onclick=async()=>{
  if(!confirm((approve?'Aprobi':'Respingi')+' asocierea lui '+m.name+' cu CNP '+m.claim+'?'))return
- const r=await fetch('/discord-claims',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:m.id,cnp:m.claim,approve})})
+ btn.disabled=true
+ try{
+ const send=transfer=>fetch('/discord-claims',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:m.id,cnp:m.claim,approve,transfer})})
+ let r=await send()
+ if(r.status===409&&approve){
+   const result=await r.clone().json().catch(()=>({}))
+   if(result.transfer){
+     const question='Transfer '+result.from.toUpperCase()+' → '+result.to.toUpperCase()+'\n\n'+m.name+' · Discord '+m.id+'\nCNP FiveM '+m.claim+'\n\nAcest membru va primi acces la istoricul contului vechi. Ai verificat identitatea și confirmi transferul și asocierea?'
+     if(!confirm(question))return
+     r=await send(result.transfer)
+     if(r.ok&&!r.redirected)alert('Transfer și asociere finalizate. Membrul se poate reconecta prin Discord.')
+   }
+ }
  if(r.ok&&!r.redirected)await load()
  else {
    const result=await r.json().catch(()=>({}))
    alert(result.error||('Asociere nereușită ('+r.status+'). Verifică sesiunea și conexiunea Discord.'))
  }
+ }catch{alert('Conexiune întreruptă. Actualizează lista înainte de a reîncerca.')}
+ finally{btn.disabled=false}
  }
  }
  }
