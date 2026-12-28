@@ -5,6 +5,10 @@ const date=s=>s.slice(0,10).split('-').reverse().join('.')+' '+s.slice(11)
 const svg=d=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>'
 const brand='<div class="brand">'+svg('M12 2 3 7v10l9 5 9-5V7ZM7 15l5-5a3 3 0 0 1 4-4l-2 2 2 2 2-2a3.5 3.5 0 0 1-4 4l-5 5Z')+'<div>SERVICE<small>ATELIER AUTO</small></div></div>'
 const car='<svg class="blueprint" viewBox="0 0 460 214" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><defs><pattern id="grid" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M0 23V0H23" opacity=".16"/></pattern></defs><rect width="460" height="214" fill="url(#grid)"/><path d="M10 166H450M54 38v149m341-149v149M70 46h310M38 138l6-27 53-11 60-44q50-13 123-3l62 39 61 14 17 20v20l-14 4h-29a37 37 0 0 0-73 0H142a37 37 0 0 0-73 0l-28-3Z M120 97l43-34 51-5v36ZM224 58l52 3 48 31-100 2ZM120 99l5 8 268-7m-171 0 1 40m-81-1h161m-100-30h-17m123 0h-17m89 0 22 4 9 10h-23ZM42 117h29l-9 9H41"/><circle cx="106" cy="139" r="27"/><circle cx="106" cy="139" r="15"/><circle cx="340" cy="139" r="27"/><circle cx="340" cy="139" r="15"/></svg>'
+function themeButton(){
+ const dark=document.documentElement.dataset.theme==='dark'
+ return '<button type="button" id="theme" aria-label="Mod întunecat" aria-pressed="'+dark+'">'+(dark?'☀ Mod luminos':'☾ Mod întunecat')+'</button>'
+}
 const pages={
  panel:['Acasă','M3 10 12 3l9 7v11h-7v-7h-4v7H3Z'],
  evidenta:['Echipă','M3 21v-2a6 6 0 0 1 12 0v2M5 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M17 4q6 3 0 7m0 3q5 1 4 7'],
@@ -22,7 +26,7 @@ function login(){
  const q=new URLSearchParams(location.search)
  const error={role:'Ai nevoie de un grad Service pe serverul Discord.',state:'Autorizarea a expirat. Reîncearcă.',discord:'Nu am putut verifica rolurile Discord. Reîncearcă.'}[q.get('error')]
  app.className='auth'
- app.innerHTML='<section>'+brand+'<div class="box"><span class="eyebrow">Acces personal</span>'+
+ app.innerHTML='<section><div class="row">'+brand+themeButton()+'</div><div class="box"><span class="eyebrow">Acces personal</span>'+
  (q.has('cnp')?'<h1>Profil Service</h1><p>Introdu CNP-ul personajului FiveM. Vei face acest pas o singură dată.</p><form data-form="cnp"><label>CNP FiveM<input name="cnp" inputmode="numeric" pattern="[1-9][0-9]{0,11}" maxlength="12" required autofocus></label><button class="primary">Finalizează profilul</button></form><a href="/auth/service">Schimbă contul Discord</a>':'<h1>Intră în atelier</h1><p>Conectează-te cu Discord pentru a vedea echipa, orele lucrate și învoirile.</p>'+(error?'<p role="alert">'+error+'</p>':'')+'<a class="button primary" href="/auth/service">Continuă cu Discord →</a>')+
  '</div><a class="back" href="/">← Înapoi la selecție</a></section>'
 }
@@ -69,7 +73,7 @@ function render(){
  app.className=""
  if(!pages[page]||page==='admin'&&!data.director)page='panel'
  document.title=pages[page][0]+' · Service'
- app.innerHTML='<aside>'+brand+'<nav>'+Object.entries(pages).filter(([k])=>k!=='profil'&&(k!=='admin'||data.director)).map(([k,[title,d]])=>link(k,svg(d)+title+(k==='amenzi'&&openFines.length?'<em>'+openFines.length+'</em>':''),page===k?'selected':'')).join('')+'</nav><footer>'+link('profil',person(me),'profile')+'<button id="logout">Deconectare</button></footer></aside><div class="content"><header><div><span class="eyebrow">Service auto · '+date(data.now)+'</span><h1>'+pages[page][0]+'</h1></div><button id="reload">↻ Actualizează</button></header>'+content()+'</div>'
+ app.innerHTML='<aside>'+brand+'<nav>'+Object.entries(pages).filter(([k])=>k!=='profil'&&(k!=='admin'||data.director)).map(([k,[title,d]])=>link(k,svg(d)+title+(k==='amenzi'&&openFines.length?'<em>'+openFines.length+'</em>':''),page===k?'selected':'')).join('')+'</nav><footer>'+link('profil',person(me),'profile')+'<button id="logout">Deconectare</button></footer></aside><div class="content"><header><div><span class="eyebrow">Service auto · '+date(data.now)+'</span><h1>'+pages[page][0]+'</h1></div><div class="row">'+themeButton()+'<button id="reload">↻ Actualizează</button></div></header>'+content()+'</div>'
 }
 async function request(path,body){
  const res=await fetch('/atelier/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
@@ -122,6 +126,15 @@ app.addEventListener('submit',async e=>{
 app.addEventListener('click',async e=>{
  const el=e.target.closest('a,button')
  if(!el)return
+ if(el.id==='theme'){
+   const root=document.documentElement
+   const dark=root.dataset.theme!=='dark'
+   root.dataset.theme=dark?'dark':'light'
+   try{localStorage.setItem('service.theme',root.dataset.theme)}catch{}
+   el.textContent=dark?'☀ Mod luminos':'☾ Mod întunecat'
+   el.setAttribute('aria-pressed',String(dark))
+   return
+ }
  if(el.id==='logout'){await fetch('/logout',{method:'POST'});location.replace('/service-login')}
  if(el.id==='reload')load()
  if(el.dataset.action&&confirm(el.textContent+' · confirmi operațiunea?'))load({action:el.dataset.action,id:Number(el.dataset.id)})

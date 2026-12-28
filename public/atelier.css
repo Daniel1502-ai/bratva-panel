@@ -86,3 +86,27 @@ footer .person{padding:0}footer .person>div{display:none}
 .welcome>div{max-width:100%}.blueprint{opacity:.15;width:70%}
 .brand{font-size:17px}.brand svg{width:32px}
 }
+
+.auth #theme{background:#102e47;color:#e3f7ff;border-color:#44647e}
+.auth #theme:hover{border-color:#5ce6c8}
+#theme{font-size:14px;min-height:44px}
+:root[data-theme=dark]{color-scheme:dark;--ink:#eef5fc;--muted:#a9bfd2;--line:#304357;--blue:#85bdff;--teal:#66e4ce;background:#0c1622}
+[data-theme=dark] body{background:#0c1622}
+[data-theme=dark] aside{background:#091320;border-right:1px solid #203348}
+[data-theme=dark] :is(.box,.metric){background:#142334}
+[data-theme=dark] :is(button,input,select,.button){background:#1b3045}
+[data-theme=dark] :is(input,select){background:#0e1c2b}
+[data-theme=dark] input::placeholder{color:#92a9be}
+[data-theme=dark] .primary{background:#155bc7;border-color:#3578dc;color:white}
+[data-theme=dark] .primary:hover{background:#1767db}
+[data-theme=dark] footer button{background:transparent}
+[data-theme=dark] .welcome .button{background:#5ce6c8;color:#072c39}
+[data-theme=dark] th{background:#1d3043}
+[data-theme=dark] td{border-color:#293d50}
+[data-theme=dark] tr:hover td{background:#1b3044}
+[data-theme=dark] .pill{background:#203e61;color:#b9daff}
+[data-theme=dark] .pill.ok{background:#103e39;color:#87efd1}
+[data-theme=dark] .pill.warn{background:#48331f;color:#ffd299}
+[data-theme=dark] .danger{color:#ff9da7}
+[data-theme=dark] .face{background:#244661;color:#cbf1ff}
+[data-theme=dark] #toast{background:#244661;border:1px solid #527692}
