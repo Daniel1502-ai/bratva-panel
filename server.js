@@ -551,7 +551,7 @@ app.get("/notifications/count", requireAuth, (req, res) => {
 
 app.get("/notifications", requireAuth, (req, res) => {
     const userOrg = (req.session.user.org || 'bratva').toLowerCase();
-    const rows = db.prepare(`SELECT * FROM notifications WHERE userId=? AND COALESCE(org,'bratva')=? ORDER BY createdAt DESC LIMIT 30`).all(req.session.user.id, userOrg);
+    const rows = db.prepare(`SELECT * FROM notifications WHERE userId=? AND COALESCE(org,'bratva')=? AND id < ? ORDER BY id DESC LIMIT 30`).all(req.session.user.id, userOrg, /^\d{1,15}$/.test(req.query.before||'')?Number(req.query.before):Number.MAX_SAFE_INTEGER);
     res.json(rows);
 });
 

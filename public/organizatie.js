@@ -73,9 +73,10 @@ function render(){
  el('view').innerHTML=({events,tasks:exams,warn:warnings,grades,
    reports:()=>data.reports.map(r=>box(r.org.toUpperCase()+' · '+r.start,'<p>'+esc(r.body)+'</p>')).join('')||'<p>Primul raport se generează luni, după închiderea săptămânii.</p>',
    log:()=>data.logs.map(r=>'<article class="log"><small>'+date(r.stamp)+' · '+esc(r.org)+'</small><div>'+esc(r.who)+' · <b>'+esc(r.kind)+'</b><p>'+esc(r.detail)+' '+(r.uid?' · '+who(r.uid):'')+'</p></div></article>').join('')||empty,
-   inbox:()=>'<div class="line">'+btn('readAll',0,'Marchează toate ca citite')+'</div>'+data.inbox.map(r=>'<article class="log"><small>'+date(r.createdAt)+'</small><div>'+esc(r.message)+' '+(r.read?'':btn('read',r.id,'Citită'))+'</div></article>').join('')
+   inbox:()=>''
  })[tab]()
  el('search').value=''
+ if(tab==='inbox')window.NotifSystem.mount(el('view'))
 }
 async function load(body){
  if(busy)return
@@ -89,9 +90,9 @@ async function load(body){
      if(!r.ok||r.redirected)throw Error(r.redirected?'Reia conectarea.':await r.text())
      saved=true
    }
-   const [r,n]=await Promise.all([fetch('/org-api/data'),fetch('/notifications')])
+   const r=await fetch('/org-api/data')
    if(!r.ok||r.redirected)throw Error('Nu am putut încărca datele. Verifică sesiunea și conexiunea Discord.')
-   data=await r.json();data.inbox=n.ok?await n.json():[]
+   data=await r.json()
    el('navUsername').textContent=data.a.name
    if(data.a.manage.length)el('adminLink').style.display=''
    render()
@@ -126,6 +127,7 @@ el('view').onclick=async e=>{
  if(['vote','read'].includes(op)||await ask(question))load(body)
 }
 el('search').oninput=e=>{
+ if(location.hash==='#inbox')return window.NotifSystem.search()
  const q=e.target.value.toLowerCase().trim()
  for(const row of el('view').querySelectorAll('article'))row.hidden=!row.textContent.toLowerCase().includes(q)
 }

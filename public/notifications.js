@@ -1,307 +1,161 @@
-/* ── BRATVA NOTIFICATION SYSTEM ── */
-(function(){
-
-const NOTIF_CSS = `
-.notif-bell-wrap {
-  position: relative;
-  width: 100%;
+(()=>{
+const css=document.createElement('style')
+css.textContent=`
+#notifBell{position:relative;display:flex;align-items:center;gap:15px;width:100%;height:44px;background:none;border:0;flex:none;color:#e3dee5;padding:0 16px;cursor:pointer;font:600 14px system-ui;letter-spacing:0;text-transform:none;border-radius:10px}
+#notifBell:hover,#notifBell[aria-expanded=true]{background:#ff344519;color:#ff7781}
+#notifBell svg,.nc svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#notifBadge{position:absolute;left:28px;top:2px;min-width:17px;padding:2px 4px;border-radius:14px;color:white;background:#d61936;font:700 10px system-ui;box-shadow:0 0 0 2px #101014}
+#notifBadge:empty{display:none}
+#notifDropdown{position:fixed;inset:0 0 0 auto;margin:0;padding:0;width:min(436px,100vw);height:100vh;height:100dvh;max-height:none;max-width:100%;border:0;border-left:1px solid #38333b;background:#101014;color:white;box-shadow:-20px 0 70px #0007;overflow:hidden}
+#notifDropdown[open]{display:flex;flex-direction:column;animation:ncIn .2s ease-out}
+#notifDropdown::backdrop{background:#04040999;backdrop-filter:blur(3px)}
+@keyframes ncIn{from{transform:translateX(40px);opacity:0}}
+@media(prefers-reduced-motion:reduce){#notifDropdown[open]{animation:none}}
+body:has(#notifDropdown[open]){overflow:hidden}
+.nc,#panel .nc{font:14px/1.5 system-ui;color:#faf8fa;letter-spacing:0;text-transform:none;min-height:0}
+.nc *{box-sizing:border-box}
+.nc .nc-head,.nc .nc-tools,.nc .nc-item,.nc .nc-foot,.nc .nc-meta{display:flex;align-items:center;gap:10px}
+.nc .nc-head{padding:26px 20px 18px;font-size:23px;font-weight:750;letter-spacing:-.7px;background:radial-gradient(ellipse at top left,#51172277,transparent 75%)}
+.nc .nc-head svg{color:#ff5468}
+.nc .nc-tools{padding:12px 0;gap:6px;flex-wrap:wrap}
+#notifDropdown .nc-tools{padding:10px 16px 16px;border-bottom:1px solid #ffffff12}
+.nc button,#panel .nc button,.nc .nc-foot{display:inline-flex;align-items:center;justify-content:center;gap:5px;font:600 12px system-ui;letter-spacing:0;text-transform:none;background:#ffffff08;color:#cecbd4;border:1px solid #ffffff13;border-radius:10px;cursor:pointer;padding:9px;text-decoration:none;min-height:34px}
+.nc button:hover,#panel .nc button:hover,.nc .nc-foot:hover{color:white;background:#ffffff16}
+.nc button[aria-pressed=true],#panel .nc button[aria-pressed=true]{background:#39161e;color:#ff9da7;border-color:#712433}
+.nc .nc-head button,.nc button[data-nc=all],#panel .nc button[data-nc=all]{margin-left:auto;background:none;border:0}
+.nc button:disabled{opacity:.5;cursor:default}
+.nc .nc-scroll{overflow:auto;overscroll-behavior:contain;flex:1;padding:0 16px 20px;scrollbar-width:thin;scrollbar-color:#51434d transparent}
+.nc .nc-group{font:bold 11px system-ui;text-transform:uppercase;letter-spacing:1.4px;color:#a6a0ad;margin:20px 2px 10px}
+.nc article.nc-item,#panel .nc article.nc-item{padding:14px 12px;margin:0 0 7px;border-radius:14px;border:1px solid #ffffff0f;background:#18181e;align-items:flex-start}
+.nc article.nc-item.fresh,#panel .nc article.nc-item.fresh{background:linear-gradient(115deg,#30171e,#1b171e);border-color:#58242f}
+.nc .nc-icon{border-radius:11px;width:36px;height:36px;flex:none;display:grid;place-items:center;background:color-mix(in srgb,currentColor 12%,transparent)}
+.nc .nc-copy{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;color:#e2dee6}
+.nc .nc-copy a{display:block;color:inherit;text-decoration:none}
+.nc .nc-copy a:hover{text-decoration:underline}
+.nc .nc-meta{margin-bottom:5px;font-weight:700;color:white;flex-wrap:wrap;gap:4px 10px}
+.nc time{font:11px system-ui;color:#b1acbb}
+.nc .nc-foot{margin:12px 16px max(16px,env(safe-area-inset-bottom));padding:14px;color:#ff9ba7;background:#39161e}
+.nc .nc-empty{text-align:center;color:#bbb5c3;padding:42px 10px}
+.nc .nc-note:not(:empty){padding:10px 16px;color:#ffabb2}
+.nc button[data-nc=one],#panel .nc button[data-nc=one]{color:#ff8594;padding:6px}
+.nc button svg{width:16px;height:16px}
+#panel .nc .nc-scroll{padding:0}
+#panel .nc{max-width:860px}
+`
+document.head.append(css)
+const paths={bell:'M18 8a6 6 0 0 0-12 0c0 6-3 7-3 9h18c0-2-3-3-3-9M10 21h4',check:'m5 12 4 4L19 6',close:'M6 6l12 12M6 18 18 6',calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 15h3',task:'M4 4h16v16H4zM8 12l3 3 5-6',alert:'M12 3 2 21h20ZM12 10v4m0 3v.1',grade:'m4 14 8-6 8 6M4 20l8-6 8 6'}
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const service=location.pathname.includes('service')
+function item(n,d){
+ const msg=String(n.message).replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u,'')
+ const [label,key,color]=n.amendaId||/amend/i.test(msg)?['Amenzi','alert','#ffb46f']:/învoir/i.test(msg)?['Învoiri','calendar','#92bbff']:/avertism/i.test(msg)?['Avertismente','alert','#ff8698']:n.taskId||/task/i.test(msg)?['Taskuri','task','#65d9bf']:/punct|grad|insign/i.test(msg)?['Progres','grade','#c4a4ff']:['Organizație','bell','#ff8795']
+ const id=Number(n.id)
+ const url=n.amendaId?(service?'service-amenzi.html':'/amenzi')+'#amenda-'+Number(n.amendaId):n.taskId?'task.html#task-'+Number(n.taskId):null
+ return '<article class="nc-item '+(n.read?'':'fresh')+'"><span class="nc-icon" style="color:'+color+'">'+icon(key)+'</span><div class="nc-copy"><div class="nc-meta">'+label+'<time title="'+esc(d.toLocaleString('ro-RO'))+'">'+d.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+'</time></div>'+(url?'<a data-link="'+id+'" href="'+url+'">'+esc(msg)+' ↗</a>':esc(msg))+'</div>'+(n.read?'':'<button data-nc="one" data-id="'+id+'" title="Marchează ca citită" aria-label="Marchează ca citită">'+icon('check')+'</button>')+'</article>'
 }
-.notif-bell {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 0 18px;
-  height: 44px;
-  width: 100%;
-  background: transparent;
-  color: #666;
-  border: none;
-  border-left: 2px solid transparent;
-  cursor: pointer;
-  font-family: 'Rajdhani', sans-serif;
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transition: color 0.15s, background 0.15s;
-  text-align: left;
-  box-sizing: border-box;
-  position: relative;
+let dialog,bell,rows=[],more=false,count=0,revision=0
+const shell='<div class="nc-tools"></div><div class="nc-note" role="status"></div><div class="nc-scroll"></div>'
+function draw(root){
+ const unread=root.dataset.filter==='new',list=root.querySelector('.nc-scroll'),top=list.scrollTop
+ root.querySelector('.nc-tools').innerHTML='<button data-nc="recent" aria-pressed="'+!unread+'">Toate</button><button data-nc="new" aria-pressed="'+unread+'">Necitite · '+count+'</button><button data-nc="all" '+(!count?'disabled':'')+'>'+icon('check')+'Marchează toate citite</button>'
+ const today=new Date(),y=new Date();y.setDate(y.getDate()-1)
+ const q=root===dialog?'':document.getElementById('search')?.value.trim().toLowerCase()||''
+ let last='',html=''
+ for(const n of rows){
+   if(unread&&n.read)continue
+   const d=new Date(/^\d{4}-\d\d-\d\d /.test(n.createdAt)?n.createdAt.replace(' ','T')+'Z':n.createdAt)
+   const day=d.toDateString()===today.toDateString()?'Astăzi':d.toDateString()===y.toDateString()?'Ieri':d.toLocaleDateString('ro-RO',{day:'numeric',month:'long',year:'numeric'})
+   if(q&&!(day+' '+n.message+' '+n.createdAt).toLowerCase().includes(q))continue
+   if(day!==last)html+='<div class="nc-group">'+day+'</div>'
+   last=day;html+=item(n,d)
+ }
+ list.innerHTML=(html||'<div class="nc-empty">'+(q?'Niciun rezultat în mesajele încărcate.':unread&&!count?'Ești la zi. Nu ai notificări necitite.':more?'Nicio potrivire în această pagină.':'Nu ai notificări.')+'</div>')+(more&&(!unread||count>rows.filter(n=>!n.read).length)?'<button data-nc="more">Încarcă mai multe ↓</button>':'')
+ list.scrollTop=top
 }
-.notif-bell:hover { color: #e8e8e8; background: rgba(255,255,255,0.04); }
-.notif-bell.has-unread { color: #e74c3c; }
-
-.notif-bell-icon {
-  font-size: 18px;
-  flex-shrink: 0;
-  width: 28px;
-  text-align: center;
-  line-height: 1;
+function badge(){
+ const b=document.getElementById('notifBadge')
+ if(b)b.textContent=count?count>99?'99+':count:''
+ bell?.setAttribute('aria-label','Notificări, '+count+' necitite')
 }
-.notif-bell-label {
-  opacity: 0;
-  transition: opacity 0.18s 0.06s;
-  flex-shrink: 0;
+function render(){
+ badge()
+ document.querySelectorAll('[data-center]').forEach(draw)
 }
-.sidebar:hover .notif-bell-label { opacity: 1; }
-
-.notif-badge {
-  position: absolute;
-  top: 7px;
-  left: 32px;
-  background: #c0392b;
-  color: white;
-  font-size: 9px;
-  font-weight: 700;
-  min-width: 15px;
-  height: 15px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 3px;
-  font-family: 'Rajdhani', sans-serif;
-  letter-spacing: 0;
-  box-shadow: 0 0 6px rgba(192,57,43,0.7);
-  pointer-events: none;
-  z-index: 10;
+async function request(path='',method='GET'){
+ const r=await fetch('/notifications'+path,{method,keepalive:method==='PATCH',cache:'no-store'})
+ if(!r.ok||r.redirected)throw Error()
+ if(method==='GET')return r.json()
 }
-.notif-badge.hidden { display: none; }
-
-.notif-dropdown {
-  position: fixed;
-  left: 72px;
-  bottom: 60px;
-  width: 340px;
-  background: #111;
-  border: 1px solid #2a2a2a;
-  border-radius: 4px;
-  box-shadow: 0 16px 48px rgba(0,0,0,0.7), 0 0 0 1px rgba(192,57,43,0.1);
-  z-index: 9999;
-  overflow: hidden;
-  display: none;
+function error(){
+ document.querySelectorAll('.nc-note').forEach(e=>e.innerHTML='Actualizarea a eșuat. <button data-nc="retry">Reîncearcă</button>')
 }
-.notif-dropdown.open { display: block; animation: notifFadeIn 0.15s ease; }
-@keyframes notifFadeIn {
-  from { opacity:0; transform: translateX(-8px); }
-  to   { opacity:1; transform: translateX(0); }
+async function refresh(append=false){
+ const v=++revision
+ try{
+ const [page,c]=await Promise.all([request(append&&rows.length?'?before='+Number(rows.at(-1).id):''),request('/count')])
+ if(v!==revision)return
+ rows=append?rows.concat(page):page;more=page.length===30;count=c.count
+ document.querySelectorAll('.nc-note').forEach(e=>e.textContent='')
+ render()
+ }catch{error()}
 }
-.notif-drop-header {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 16px;
-  background: #1a1a1a;
-  border-bottom: 1px solid #2a2a2a;
+async function read(id){
+ try{
+ await request(id?'/'+Number(id)+'/read':'/read-all',id?'PATCH':'POST')
+ revision++
+ for(const n of rows)if(!n.read&&(!id||n.id===Number(id))){n.read=1;count=Math.max(0,count-1)}
+ if(!id)count=0
+ render()
+ }catch{error()}
 }
-.notif-drop-title {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 16px; letter-spacing: 2px; color: #e8e8e8;
+document.addEventListener('click',e=>{
+ const root=e.target.closest('[data-center]')
+ if(!root)return
+ const link=e.target.closest('[data-link]')
+ if(link){read(link.dataset.link);return}
+ const b=e.target.closest('[data-nc]')
+ if(!b)return
+ const action=b.dataset.nc
+ if(action==='close')dialog.close()
+ else if(action==='one'||action==='all')read(b.dataset.id)
+ else if(action==='more'||action==='retry')refresh(action==='more')
+ else{root.dataset.filter=action;draw(root);root.querySelector('[data-nc="'+action+'"]').focus()}
+})
+function mount(root,page){
+ if(Array.isArray(page)){rows=page;more=page.length===30;count=Math.max(count,page.filter(n=>!n.read).length)}
+ root.innerHTML='<div class="nc" data-center>'+shell+'</div>'
+ draw(root.firstElementChild)
+ if(!page)refresh()
 }
-.notif-read-all {
-  font-family: 'Rajdhani', sans-serif;
-  font-weight: 700; font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
-  background: transparent; color: #c0392b; border: none; cursor: pointer; padding: 3px 0;
-  transition: color 0.15s;
+function toggle(){
+ if(!dialog)return
+ if(dialog.open)return dialog.close()
+ dialog.showModal();bell.setAttribute('aria-expanded','true');draw(dialog);refresh()
 }
-.notif-read-all:hover { color: #e74c3c; }
-.notif-list { max-height: 360px; overflow-y: auto; }
-.notif-list::-webkit-scrollbar { width: 4px; }
-.notif-list::-webkit-scrollbar-track { background: #111; }
-.notif-list::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
-
-.notif-item {
-  display: flex; align-items: flex-start; gap: 10px;
-  padding: 12px 16px; border-bottom: 1px solid #1a1a1a;
-  cursor: pointer; transition: background 0.12s;
-  text-decoration: none; color: inherit;
-}
-.notif-item:hover { background: rgba(255,255,255,0.03); }
-.notif-item.unread { background: rgba(192,57,43,0.06); }
-.notif-item.unread:hover { background: rgba(192,57,43,0.1); }
-.notif-dot {
-  width: 7px; height: 7px; border-radius: 50%; background: #c0392b;
-  flex-shrink: 0; margin-top: 5px; box-shadow: 0 0 6px rgba(192,57,43,0.5);
-}
-.notif-item.read .notif-dot { background: #333; box-shadow: none; }
-.notif-content { flex: 1; min-width: 0; }
-.notif-msg {
-  font-family: 'Rajdhani', sans-serif; font-size: 13px; font-weight: 600;
-  color: #e8e8e8; line-height: 1.4; margin-bottom: 3px;
-}
-.notif-item.read .notif-msg { color: #888; font-weight: 500; }
-.notif-time { font-size: 11px; color: #555; letter-spacing: 0.5px; }
-.notif-empty {
-  padding: 32px 16px; text-align: center; color: #555;
-  font-family: 'Rajdhani', sans-serif; font-size: 13px; letter-spacing: 1px;
-}
-`;
-
-function injectCSS(){
-  const style = document.createElement('style');
-  style.textContent = NOTIF_CSS;
-  document.head.appendChild(style);
-}
-
-function timeAgo(dateStr){
-  const d = new Date(dateStr);
-  const diff = Math.floor((Date.now() - d.getTime()) / 1000);
-  if(diff < 60) return 'acum câteva secunde';
-  if(diff < 3600) return `acum ${Math.floor(diff/60)} min`;
-  if(diff < 86400) return `acum ${Math.floor(diff/3600)}h`;
-  return d.toLocaleDateString('ro-RO');
-}
-
-function buildBell(){
-  const wrap = document.createElement('div');
-  wrap.className = 'notif-bell-wrap';
-  wrap.innerHTML = `
-    <button class="notif-bell" id="notifBell" title="Notificări">
-      <span class="notif-bell-icon">🔔</span>
-      <span class="notif-bell-label">Notificări</span>
-      <span class="notif-badge hidden" id="notifBadge">0</span>
-    </button>
-    <div class="notif-dropdown" id="notifDropdown">
-      <div class="notif-drop-header">
-        <span class="notif-drop-title">🔔 Notificări</span>
-        <button class="notif-read-all" id="notifReadAll">Marchează toate</button>
-      </div>
-      <a style="display:block;padding:10px 14px;color:#ff8792" href="/organizatie.html#inbox">Toate notificările →</a><div class="notif-list" id="notifList">
-        <div class="notif-empty">Se încarcă...</div>
-      </div>
-    </div>`;
-  return wrap;
-}
-
-function injectBell(){
-  const sbNav = document.querySelector('.sb-nav');
-  if(!sbNav) return;
-
-  const bell = buildBell();
-  sbNav.insertBefore(bell, sbNav.firstChild);
-
-  // Wire events after DOM insertion
-  document.getElementById('notifBell').addEventListener('click', (e) => {
-    e.stopPropagation();
-    window.NotifSystem.toggle();
-  });
-  document.getElementById('notifReadAll').addEventListener('click', (e) => {
-    e.stopPropagation();
-    window.NotifSystem.markAll();
-  });
-
-  // Close on outside click
-  document.addEventListener('click', (e) => {
-    const dd = document.getElementById('notifDropdown');
-    const bell = document.getElementById('notifBell');
-    if(dd && bell && !bell.closest('.notif-bell-wrap').contains(e.target)){
-      dd.classList.remove('open');
-    }
-  });
-}
-
-let notifications = [];
-
-function renderList(){
-  const list = document.getElementById('notifList');
-  if(!list) return;
-  if(!notifications.length){
-    list.innerHTML = '<div class="notif-empty">📭 Nicio notificare</div>';
-    return;
-  }
-  list.innerHTML = notifications.map(n => {
-    const cls = n.read ? 'read' : 'unread';
-    let href = '/organizatie.html#inbox';
-    if(n.amendaId) {
-      // Detect org from URL to route correctly
-      const isService = window.location.pathname.includes('service');
-      href = isService ? `service-amenzi.html#amenda-${n.amendaId}` : `/amenzi#amenda-${n.amendaId}`;
-    } else if(n.taskId) {
-      href = `task.html#task-${n.taskId}`;
-    }
-    return `<a class="notif-item ${cls}" href="${href}" data-id="${n.id}">
-      <div class="notif-dot"></div>
-      <div class="notif-content">
-        <div class="notif-msg">${String(n.message).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</div>
-        <div class="notif-time">${timeAgo(n.createdAt)}</div>
-      </div>
-    </a>`;
-  }).join('');
-
-  // Wire click events
-  list.querySelectorAll('.notif-item').forEach(el => {
-    el.addEventListener('click', () => {
-      window.NotifSystem.markOne(parseInt(el.dataset.id));
-    });
-  });
-}
-
-function updateBadge(count){
-  const badge = document.getElementById('notifBadge');
-  const bell  = document.getElementById('notifBell');
-  if(!badge || !bell) return;
-  if(count > 0){
-    badge.textContent = count > 99 ? '99+' : count;
-    badge.classList.remove('hidden');
-    bell.classList.add('has-unread');
-  } else {
-    badge.classList.add('hidden');
-    bell.classList.remove('has-unread');
-  }
-}
-
-async function fetchNotifications(){
-  try {
-    const res = await fetch('/notifications');
-    if(!res.ok) return;
-    notifications = await res.json();
-    updateBadge(notifications.filter(n => !n.read).length);
-    renderList();
-  } catch(e){}
-}
-
-window.NotifSystem = {
-  toggle(){
-    const dd = document.getElementById('notifDropdown');
-    if(!dd) return;
-    const wasOpen = dd.classList.contains('open');
-    dd.classList.toggle('open');
-    if(!wasOpen) fetchNotifications();
-  },
-  async markOne(id){
-    try {
-      await fetch(`/notifications/${id}/read`, { method: 'PATCH' });
-      const n = notifications.find(x => x.id === id);
-      if(n) n.read = 1;
-      updateBadge(notifications.filter(x => !x.read).length);
-      renderList();
-    } catch(e){}
-  },
-  async markAll(){
-    try {
-      await fetch('/notifications/read-all', { method: 'POST' });
-      notifications.forEach(n => n.read = 1);
-      updateBadge(0);
-      renderList();
-    } catch(e){}
-  }
-};
-
-async function pollCount(){
-  try {
-    const res = await fetch('/notifications/count');
-    if(!res.ok) return;
-    const data = await res.json();
-    updateBadge(data.count);
-  } catch(e){}
-}
-
+window.NotifSystem={mount,toggle,markOne:read,markAll:()=>read(),search:()=>{const r=document.querySelector('#view [data-center]');if(r)draw(r)}}
 function init(){
-  injectCSS();
-  injectBell();
-  fetchNotifications();
-  setInterval(pollCount, 30000);
-
-  // Scroll to task if hash present
+ const nav=document.querySelector('.sb-nav')
+ if(!nav)return
+ nav.insertAdjacentHTML('afterbegin','<button id="notifBell" aria-haspopup="dialog" aria-expanded="false">'+icon('bell')+'<span class="sb-label">Notificări</span><span id="notifBadge"></span></button>')
+ bell=document.getElementById('notifBell');bell.onclick=toggle
+ dialog=document.createElement('dialog');dialog.id='notifDropdown';dialog.className='nc';dialog.dataset.center=''
+ dialog.setAttribute('aria-label','Notificări')
+ dialog.innerHTML='<div class="nc-head">'+icon('bell')+'Notificări<button data-nc="close" aria-label="Închide">'+icon('close')+'</button></div>'+shell+(service?'':'<a class="nc-foot" href="/organizatie.html#inbox">Deschide centrul de notificări →</a>')
+ document.body.append(dialog)
+ dialog.onclose=()=>bell.setAttribute('aria-expanded','false')
+ dialog.onclick=e=>{if(e.target===dialog&&e.clientX<dialog.getBoundingClientRect().left||e.target.closest('.nc-foot'))dialog.close()}
+ async function poll(){
+ if(document.hidden)return
+ try{
+ const v=revision,c=await request('/count')
+ if(v!==revision)return
+ if(count!==c.count&&(dialog.open||document.querySelector('#view [data-center]')))return refresh()
+ count=c.count;render()
+ }catch{}
+ }
+ poll();setInterval(poll,30000)
+ document.addEventListener('visibilitychange',poll)
   if(window.location.pathname.includes('task.html') && window.location.hash){
     const targetId = window.location.hash.substring(1);
     setTimeout(() => {
