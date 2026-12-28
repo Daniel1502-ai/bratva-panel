@@ -1,4 +1,4 @@
-module.exports=function bridge({bot,guild,client_id,permission,link,refresh,labels,current,member,judge,allowed,find,submit,decide,fail}){
+module.exports=function bridge({ops,bot,guild,client_id,permission,link,refresh,labels,current,member,judge,allowed,find,submit,decide,fail}){
  let ready=false,rooms={},registered=false
  const normal=s=>s.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'')
  const names=['punctaj-sputnik','evidenta-bancomate']
@@ -108,6 +108,11 @@ module.exports=function bridge({bot,guild,client_id,permission,link,refresh,labe
    try{
      const actor={id,...permission(i.member.roles)}
      if(!allowed(actor))fail('Acces refuzat.')
+     if(parts[1]==='event'){
+       if(!actor.rosterOrg)fail('Ai nevoie de un grad activ.')
+       ops.respond(Number(parts[2]),id,actor.rosterOrg,parts[3])
+       return await reply({content:'Răspuns salvat · '+(parts[3]==='yes'?'Particip':'Nu particip')})
+     }
      const room=names[Number(cmd==='bancomat'||find(parts[2]||'')?.kind==='bancomat')]
      if(!rooms[room])await setup()
      if(i.channel_id!==rooms[room])fail('Folosește camera #'+room+'.')

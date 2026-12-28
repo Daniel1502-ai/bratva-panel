@@ -1,5 +1,6 @@
 (()=>{
 const paths={
+organizatie:'M3 4H21V20H3ZM7 9h10M7 14h6',
 punctaj:'M7 3h10v7a5 5 0 0 1-10 0ZM7 5H3v2a5 5 0 0 0 4 5m10-7h4v2a5 5 0 0 1-4 5M12 15v6m-5 0h10',
 dashboard:'M3 10 12 3l9 7v11h-7v-7h-4v7H3Z',
 bratva:'M3 6l5 5 4-8 4 8 5-5-2 12H5ZM6 21h12',
@@ -178,7 +179,33 @@ async function personalFines(sheet){
    render()
  }catch{summary.textContent='Istoricul nu a putut fi încărcat.';filter.hidden=true}
 }
+function careerPanel(sheet,id){
+ const panel=document.createElement('section')
+ panel.className='my-history'
+ panel.innerHTML='<h3>Carieră</h3><div>Se încarcă…</div>'
+ sheet.lastElementChild.before(panel)
+ const content=panel.lastElementChild
+ function add(tag,value){
+   const el=document.createElement(tag);el.textContent=value;content.append(el)
+ }
+ fetch('/org-api/career'+(id?'?id='+encodeURIComponent(id):'')).then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
+   content.replaceChildren()
+   add('small','În evidență din '+(data.since||'prima sincronizare')+' · istoricul începe la activarea funcției')
+   for(const b of data.badges)add('strong','★ '+b.name+' · '+b.stamp)
+   for(const r of data.timeline)add('article',r.stamp.replace('T',' ')+' · '+r.detail)
+   if(data.tasks?.length)add('h3','Taskuri')
+   for(const t of data.tasks||[])add('article',t.title+' · '+t.status)
+   if(data.weeks?.length)add('h3','Punctaj săptămânal')
+   for(const w of data.weeks||[])add('article',w.start+' · '+w.total+' p')
+   if(!id){
+     const a=document.createElement('a')
+     a.href='/organizatie.html#warn';a.textContent='Avertismentele mele →';content.append(a)
+   }
+ }).catch(()=>{content.textContent='Carieră indisponibilă momentan.'})
+ return panel
+}
 function profileSections(sheet){
+ careerPanel(sheet)
  const history=document.createElement('section')
  history.className='my-history'
  history.innerHTML='<h3>Învoirile mele</h3><div role="status">Se încarcă…</div>'
@@ -376,6 +403,15 @@ function profile(row){
  close.textContent='Închide'
  close.onclick=()=>sheet.close()
  sheet.append(close)
+ if(row.dataset.discordId){
+   const details=document.createElement('details')
+   details.className='member-career'
+   details.innerHTML='<summary>Carieră și insigne</summary>'
+   close.before(details)
+   details.ontoggle=()=>{
+     if(details.open&&!details.querySelector('section'))details.append(careerPanel(sheet,row.dataset.discordId))
+   }
+ }
  sheet.onclose=()=>sheet.remove()
  document.body.append(sheet)
  sheet.showModal()

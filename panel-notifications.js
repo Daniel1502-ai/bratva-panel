@@ -64,10 +64,12 @@ function createNotifications(db,env=process.env,request=fetch){
  }
  function flush(){drain().catch(()=>console.warn('Discord panel: coada nu este disponibilă'))}
  setInterval(flush,5000).unref()
- return (route,org,title,details,ping)=>{
+ return (route,org,title,details,ping,event)=>{
    if(!['bratva','sputnik'].includes(org)||!Object.hasOwn(channels,route))return
    try{
-     add.run(route,JSON.stringify(payload(route,org,title,details,ping)))
+     const body=payload(route,org,title,details,ping)
+     if(event&&route==='general')body.components=[{type:1,components:['yes','no'].map((answer,i)=>({type:2,style:i?4:3,label:i?'Nu particip':'Particip',custom_id:'sp:event:'+event+':'+answer}))}]
+     add.run(route,JSON.stringify(body))
      flush()
    }catch{console.warn('Discord panel: notificare nesalvată')}
  }

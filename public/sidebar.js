@@ -30,6 +30,7 @@
 
   const items = [
     { href: "/dashboard", label: "Home", icon: "&#127968;" },
+    { href: "/organizatie.html", label: "Organizație", icon: "◈" },
     { href: "/bratva-panel", label: "Bratva", icon: "&#128081;" },
     { href: "/sputnik-panel", label: "Sputnik", icon: "&#9889;" },
     { href: "/punctaj.html", label: "Punctaj", icon: "🏆" },

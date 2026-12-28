@@ -46,7 +46,7 @@ const notifyPanel=require('./panel-notifications').createNotifications(db)
 app.use(express.json());
 app.get("/bratva-login.zip", (req,res)=>res.sendStatus(404));
 const publicFiles=express.static('public')
-const privatePanel=/^\/(?:dashboard|bratva-panel|sputnik2?-panel|task|calculator|invoiri-panel|admin|amenzi|locatii|hack|punctaj|taskbenedeto)(?:\.html)?\/?$/i
+const privatePanel=/^\/(?:dashboard|organizatie|bratva-panel|sputnik2?-panel|task|calculator|invoiri-panel|admin|amenzi|locatii|hack|punctaj|taskbenedeto)(?:\.html)?\/?$/i
 app.use((req,res,next)=>{
  if(!['GET','HEAD'].includes(req.method))return next()
  let pagePath

@@ -35,7 +35,7 @@ function summary(member,total,days,counts,archive=null){
  const status=!base?'Scutit':days===7?'Învoit integral':total<min?'Sub minim':total<target?'Grad menținut':counts.every(Boolean)?'Eligibil':'Fond incomplet'
  return {...member,total,days,counts,min,target,status}
 }
-function install(app,db,{members,zone,notify,bot,guild,client_id,permission,createBridge=require('./points-discord'),schedule=true}){
+function install(app,db,{members,zone,notify,bot,guild,client_id,permission,ops,createBridge=require('./points-discord'),schedule=true}){
  db.exec(`
  CREATE TABLE IF NOT EXISTS sp_log(
  ref TEXT PRIMARY KEY, uid TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, pts INTEGER NOT NULL,
@@ -115,6 +115,8 @@ function install(app,db,{members,zone,notify,bot,guild,client_id,permission,crea
      }
      sql('UPDATE sp_log SET state=?,reviewer=?,reviewed=? WHERE ref=?').run(action,actor.id,clock(),ref)
    }
+   ops?.log('sputnik',actor,row.uid,'Punctaj',labels[row.kind]+' · '+row.pts+' p · '+row.state+' → '+action)
+   ops?.message(row.uid,'sputnik',labels[row.kind]+' · '+({ok:'aprobat · +'+row.pts+' p',no:'respins',paid:'plată confirmată'})[action])
    return find(ref)
  })
  async function reconcile(start,people,end){
@@ -162,7 +164,7 @@ function install(app,db,{members,zone,notify,bot,guild,client_id,permission,crea
  setInterval(tick,120000)
  setInterval(()=>{if(clock().slice(11)==='00:00'&&!last.startsWith(today()))tick()},15000)
  }
- const bridge=createBridge({bot,guild,client_id,permission,link:(ref,c,m)=>sql('UPDATE sp_log SET channel=?,message=? WHERE ref=?').run(c,m,ref),refresh,labels,current,member,judge,allowed,find,submit,decide,fail})
+ const bridge=createBridge({ops,bot,guild,client_id,permission,link:(ref,c,m)=>sql('UPDATE sp_log SET channel=?,message=? WHERE ref=?').run(c,m,ref),refresh,labels,current,member,judge,allowed,find,submit,decide,fail})
  app.get('/punctaj',(req,res)=>res.redirect('/punctaj.html'))
  app.use('/points',async(req,res,next)=>{
    res.set('Cache-Control','no-store')
@@ -189,6 +191,8 @@ function install(app,db,{members,zone,notify,bot,guild,client_id,permission,crea
      if(action==='corectie'){
        if(!admin(req.actor)||typeof note!=='string'||note.length>250)fail('Corecție invalidă.')
        submit(req.actor,[{ref:require('node:crypto').randomUUID(),uid,qty,note,kind:action,direct:true}])
+       ops?.log('sputnik',req.actor,uid,'Corecție',qty+' p · '+note)
+       ops?.message(uid,'sputnik','Corecție punctaj · '+qty+' p')
      }else{
        if(typeof ref!=='string')fail('Cerere invalidă.')
        const result=decide(req.actor,ref,action)
@@ -197,6 +201,6 @@ function install(app,db,{members,zone,notify,bot,guild,client_id,permission,crea
      res.json({ok:true})
    }catch(e){res.status(400).json({error:e.public?e.message:'Operațiunea a eșuat.'})}
  })
- return {task,tick}
+ return {task,tick,current,refresh}
 }
 module.exports={install,summary,leaveDays,score,week,shift}

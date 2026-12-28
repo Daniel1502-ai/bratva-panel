@@ -221,3 +221,19 @@ body[data-roster] .sb-user-icon{font-size:0}
 .my-history article{padding:12px 0;border-top:1px solid #ffffff14;overflow-wrap:anywhere}
 .attendance-ratio{margin-bottom:8px}
 @media(max-width:760px){.pulse{margin:0 14px 18px}.pulse article{padding:14px}}
+
+.member-career summary{padding:16px 24px;color:#ff8897;cursor:pointer;font:700 14px var(--face)}
+.my-history strong{display:inline-block;padding:7px 12px;border-radius:20px;color:#ffda8b;background:#ffbc3112;border:1px solid #ffc45f36;margin:10px 6px 6px 0}
+.my-history a,#agenda a{display:block;color:#ff8696;text-decoration:none;padding:10px 0;overflow-wrap:anywhere}
+.my-history article+h3{margin-top:20px}
+.hub .pulse{grid-template-columns:repeat(2,minmax(0,1fr))}
+.hub .pulse article:last-child:not([hidden]):nth-child(odd),.hub .pulse article:has(+[hidden]){grid-column:1/-1}
+.sidebar .sb-nav{min-height:0;overflow-y:auto;scrollbar-width:thin}
+body[data-roster] thead th{position:sticky;top:0;z-index:2;background:#18181c}
+body[data-roster] .grade-text{color:#ff8792}
+@media(max-width:850px){.hub .pulse{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.member-sheet[open],#panel article.box{animation:appear .16s ease-out}@keyframes appear{from{opacity:.5;translate:0 4px}to{opacity:1;translate:0}}}
+
+#installPanel{align-self:flex-start;border-radius:10px;padding:8px 14px;background:#1a171a;color:white;border:1px solid #ffffff36;cursor:pointer}
+#decision{max-width:92vw;overflow-wrap:anywhere}
+#decision::backdrop{background:#000a}

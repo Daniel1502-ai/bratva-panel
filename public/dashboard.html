@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ro">
-<head>
+<head><link rel="manifest" href="/panel.webmanifest"><meta name="theme-color" content="#141417"><link rel="apple-touch-icon" href="/bratva-lion.png">
 <meta charset="UTF-8">
 <title>Bratva Panel — Dashboard</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -449,7 +449,7 @@
 <div class="hero">
   <div class="hero-label">Panou de Control</div>
   <div class="hero-title">Bun venit!</div>
-  <div class="hero-sub"></div><button id="openSelf">Profilul meu →</button>
+  <div class="hero-sub"></div><button hidden id="installPanel">Instalează aplicația</button><button id="openSelf">Profilul meu →</button>
 </div>
 
 <!-- STATS -->
@@ -479,6 +479,7 @@
 </div>
 
 <section class="pulse">
+ <article><header>Agenda organizației <a href="/organizatie.html">Deschide →</a></header><div id="agenda">Se încarcă…</div><small id="recentRanks"></small></article>
  <article><header>Ultimele 7 zile <a href="/invoiri-panel">Învoiri →</a></header><div id="week">Se încarcă prezențele…</div><small id="weekNote"></small></article>
  <article><header>Taskuri active <a href="/task">Vezi toate →</a></header><div id="homeTasks">Se încarcă…</div></article>
  <article id="scorePanel" hidden><header>Punctaj Sputnik <a href="/punctaj.html">Clasament →</a></header><b id="scoreText">Se încarcă…</b><progress id="scoreBar" hidden aria-label="Puncte pentru avansare"></progress><small id="scoreDetail"></small></article>
@@ -551,6 +552,12 @@
 </div>
 
 <script>
+window.addEventListener('beforeinstallprompt',event=>{
+ event.preventDefault()
+ const button=document.getElementById('installPanel')
+ button.hidden=false
+ button.onclick=async()=>{button.hidden=true;await event.prompt()}
+})
 async function homeData(user){
  const el=id=>document.getElementById(id)
  const get=async path=>{
@@ -564,6 +571,17 @@ async function homeData(user){
  document.querySelector('.hero-label').textContent=org+' · '+user.rank
  document.querySelector('.hero-sub').textContent=new Intl.DateTimeFormat('ro-RO',{dateStyle:'full',timeZone:'Europe/Bucharest'}).format(new Date())
  el('openSelf').onclick=()=>document.querySelector('.sb-user')?.click()
+ get('/org-api/agenda').then(({events,ranks})=>{
+   const host=el('agenda')
+   host.textContent=events.length?'':'Nu sunt programate evenimente.'
+   for(const e of events){
+     const a=document.createElement('a')
+     a.href='/organizatie.html#events'
+     a.textContent=e.due.replace('T',' ')+' · '+e.title
+     host.append(a)
+   }
+   if(ranks.length)el('recentRanks').textContent='Grade recente · '+ranks.join(' · ')
+ }).catch(()=>{el('agenda').textContent='Agenda este indisponibilă.'})
  const unavailable=id=>()=>{el(id).textContent='Indisponibil'}
  get('/invoiri').then(rows=>{
    el('statTotal').textContent=new Set(rows.filter(r=>r.activa).map(r=>r.userId)).size

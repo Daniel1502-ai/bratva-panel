@@ -286,6 +286,7 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
      const revision=roster.save(org,req.body,req.get('X-Roster-Version'),audit)
      if(!revision)return res.status(409).send('Lista s-a schimbat. Reîncarcă pagina înainte de salvare.')
      if(audit.removed)notifyPanel('admin',org,'Ștergere din tabel',deletion(req,'Rânduri manuale eliminate: '+audit.removed))
+     ops.log(org,{id:req.session.discordId,name:req.session.user.displayName},null,'Tabel actualizat',req.body.length+' rânduri · eliminate '+(audit.removed||0))
      res.set('X-Roster-Version',revision)
      return res.send('OK')
    }
@@ -334,13 +335,15 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
      return list&&visible(list).find(m=>m.id===id&&m.rosterOrg===org)
    }
  })
+ const ops={}
  const points=require('./points').install(app,db,{
-   guild,bot,client_id,zone,notify:notifyPanel,permission:roles=>access(roles,map),
+   ops,guild,bot,client_id,zone,notify:notifyPanel,permission:roles=>access(roles,map),
    members:async()=>{
      await refresh()
      return list&&[...visible(list),...list.filter(m=>!m.rosterOrg)]
    }
  })
+ Object.assign(ops,require('./organization').install(app,db,{points,zone,notify:notifyPanel,map,bot,guild,discord,expire:id=>{expires=0;cache.delete(id)}}))
  app.get('/sputnik-hidden',leader,(req,res)=>{
    if(!req.session.user.editSputnik)return res.sendStatus(403)
    res.json(db.prepare('SELECT discordId,name FROM sputnik_hidden ORDER BY name').all())

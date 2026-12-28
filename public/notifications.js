@@ -165,7 +165,7 @@ function buildBell(){
         <span class="notif-drop-title">🔔 Notificări</span>
         <button class="notif-read-all" id="notifReadAll">Marchează toate</button>
       </div>
-      <div class="notif-list" id="notifList">
+      <a style="display:block;padding:10px 14px;color:#ff8792" href="/organizatie.html#inbox">Toate notificările →</a><div class="notif-list" id="notifList">
         <div class="notif-empty">Se încarcă...</div>
       </div>
     </div>`;
@@ -210,7 +210,7 @@ function renderList(){
   }
   list.innerHTML = notifications.map(n => {
     const cls = n.read ? 'read' : 'unread';
-    let href = '#';
+    let href = '/organizatie.html#inbox';
     if(n.amendaId) {
       // Detect org from URL to route correctly
       const isService = window.location.pathname.includes('service');
@@ -221,7 +221,7 @@ function renderList(){
     return `<a class="notif-item ${cls}" href="${href}" data-id="${n.id}">
       <div class="notif-dot"></div>
       <div class="notif-content">
-        <div class="notif-msg">${n.message}</div>
+        <div class="notif-msg">${String(n.message).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</div>
         <div class="notif-time">${timeAgo(n.createdAt)}</div>
       </div>
     </a>`;
