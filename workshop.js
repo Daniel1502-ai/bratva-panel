@@ -61,6 +61,8 @@ function install(app,db,{guild,bot,discord}){
    const [m,ids]=await Promise.all([get('/members/'+id),roles()])
    return employee(m,ids)
  }
+ const {create,displayName}=require('./workshop-contacts')
+ const contacts=create({db,guild,bot,discord,roster})
  const lookup=id=>sql('SELECT * FROM workshop_people WHERE uid=?').get(id)
  async function login(req,res,id){
    const me=await fresh(id)
@@ -93,15 +95,16 @@ function install(app,db,{guild,bot,discord}){
  })
  api.get('/data',async(req,res)=>{
    const records=new Map(sql('SELECT * FROM workshop_people').all().map(r=>[r.uid,r]))
+   const details=new Map(sql('SELECT * FROM workshop_contacts').all().map(r=>[r.uid,r]))
    const staff=Array.from((await roster()).values(),m=>{
      const r=records.get(m.id)
-     return {...m,cnp:r?.cnp||'',phone:r?.phone||'',hours:r?.hours||0,revision:r?.revision||0}
+     return {...m,name:displayName(m,details.get(m.id)),cnp:r?.cnp||'',phone:r?.phone||details.get(m.id)?.phone||'',hours:r?.hours||0,revision:r?.revision||0}
    }).sort((a,b)=>ranks.indexOf(a.rank)-ranks.indexOf(b.rank)||a.name.localeCompare(b.name,'ro'))
    const now=today()
    const leaves=sql('SELECT * FROM workshop_leave WHERE finish>=? ORDER BY start DESC').all(new Date(Date.now()-90*86400000).toISOString().slice(0,10))
    const fines=req.director?sql('SELECT * FROM workshop_fines ORDER BY id DESC').all():sql('SELECT * FROM workshop_fines WHERE uid=? ORDER BY id DESC').all(req.me.id)
    const log=req.director?sql('SELECT * FROM workshop_log ORDER BY id DESC LIMIT 50').all():[]
-   res.json({staff,now,leaves,fines,log,id:req.me.id,director:req.director,ranks,missing:ranks.filter(r=>!cachedRoles.has(r))})
+   res.json({contactNote:req.director?contacts.note():undefined,staff,now,leaves,fines,log,id:req.me.id,director:req.director,ranks,missing:ranks.filter(r=>!cachedRoles.has(r))})
  })
  api.post('/change',async(req,res)=>{
    const {action,uid,id,start,finish,due,amount,phone,hours,revision}=req.body||{}
