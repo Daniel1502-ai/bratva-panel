@@ -448,8 +448,8 @@
 <!-- HERO -->
 <div class="hero">
   <div class="hero-label">Panou de Control</div>
-  <div class="hero-title">Dashboard</div>
-  <div class="hero-sub">Gestionează membrii, sarcinile și activitatea organizației.</div>
+  <div class="hero-title">Bun venit!</div>
+  <div class="hero-sub"></div><button id="openSelf">Profilul meu →</button>
 </div>
 
 <!-- STATS -->
@@ -470,14 +470,19 @@
   </div>
   <div class="stat">
     <div class="stat-value" id="statTotal">—</div>
-    <div class="stat-label">Total Membri</div>
+    <div class="stat-label" id="leaveLabel">Învoiți acum</div>
   </div>
   <div class="stat">
     <div class="stat-value" id="statRole">—</div>
-    <div class="stat-label">Rolul Tău</div>
+    <div class="stat-label" id="fineLabel">Amenzile mele active</div>
   </div>
 </div>
 
+<section class="pulse">
+ <article><header>Ultimele 7 zile <a href="/invoiri-panel">Învoiri →</a></header><div id="week">Se încarcă prezențele…</div><small id="weekNote"></small></article>
+ <article><header>Taskuri active <a href="/task">Vezi toate →</a></header><div id="homeTasks">Se încarcă…</div></article>
+ <article id="scorePanel" hidden><header>Punctaj Sputnik <a href="/punctaj.html">Clasament →</a></header><b id="scoreText">Se încarcă…</b><progress id="scoreBar" hidden aria-label="Puncte pentru avansare"></progress><small id="scoreDetail"></small></article>
+</section>
 <!-- CARDS -->
 <div class="section-label"><span>Secțiuni</span></div>
 
@@ -546,6 +551,75 @@
 </div>
 
 <script>
+async function homeData(user){
+ const el=id=>document.getElementById(id)
+ const get=async path=>{
+   const r=await fetch(path,{cache:'no-store'})
+   if(!r.ok||r.redirected)throw Error()
+   return r.json()
+ }
+ const org=user.org==='sputnik'?'Sputnik':'Bratva'
+ const heading=document.querySelector('.hero-title')
+ heading.textContent='Salut, '+(user.displayName||user.username)+'!'
+ document.querySelector('.hero-label').textContent=org+' · '+user.rank
+ document.querySelector('.hero-sub').textContent=new Intl.DateTimeFormat('ro-RO',{dateStyle:'full',timeZone:'Europe/Bucharest'}).format(new Date())
+ el('openSelf').onclick=()=>document.querySelector('.sb-user')?.click()
+ const unavailable=id=>()=>{el(id).textContent='Indisponibil'}
+ get('/invoiri').then(rows=>{
+   el('statTotal').textContent=new Set(rows.filter(r=>r.activa).map(r=>r.userId)).size
+   el('leaveLabel').textContent='Învoiți acum · '+org
+ }).catch(unavailable('statTotal'))
+ get('/amenzi-data/my').then(rows=>{
+   const due=rows.filter(r=>r.status==='activa')
+   el('statRole').textContent=due.length
+   el('fineLabel').textContent='Amenzi active · '+due.reduce((sum,r)=>sum+Number(r.suma),0).toLocaleString('ro-RO')+' lei'
+ }).catch(unavailable('statRole'))
+ get('/tasks').then(rows=>{
+   const tasks=rows.filter(r=>r.status==='activ'&&['all',user.username].includes(r.assignedTo))
+   const list=el('homeTasks')
+   list.textContent=tasks.length?'':'Nu ai taskuri active.'
+   for(const t of tasks.sort((a,b)=>(a.deadline||'z').localeCompare(b.deadline||'z')).slice(0,3)){
+     const item=document.createElement('a'),date=document.createElement('small')
+     item.href='/task';item.textContent=t.title
+     date.textContent=t.deadline?String(t.deadline).replace('T',' ').slice(0,16):'Fără termen'
+     item.append(date);list.append(item)
+   }
+ }).catch(unavailable('homeTasks'))
+ if(user.rosterOrg==='sputnik'){
+   el('scorePanel').hidden=false
+   get('/points?brief=1').then(data=>{
+     const row=data.rows.find(r=>r.id===data.id)
+     if(!row)throw Error()
+     el('scoreText').textContent=row.total+' puncte · '+row.status
+     el('scoreDetail').textContent=(row.target?'Minim '+row.min+' · Avansare '+row.target+' · ':'')+'Metale '+row.counts[0]+'/4 · Sticluțe '+row.counts[1]+'/4'
+     const bar=el('scoreBar')
+     bar.hidden=!row.target
+     if(row.target){bar.max=row.target;bar.value=Math.max(0,row.total)}
+   }).catch(unavailable('scoreText'))
+ }
+ try{
+   const profile=await get('/my-profile')
+   if(profile.name)heading.textContent='Salut, '+profile.name+'!'
+   if(!profile.attendanceId){el('week').textContent='Profil fără evidență de prezență.';return}
+   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Bucharest'}).format(new Date())
+   const dates=Array.from({length:7},(_,i)=>new Date(Date.parse(today)+(i-6)*86400000).toISOString().slice(0,10))
+   const months=[...new Set(dates.map(d=>d.slice(0,7)))]
+   const results=await Promise.all(months.map(month=>get('/zone-calendar?'+new URLSearchParams({month,id:profile.attendanceId,org:profile.org}))))
+   const days=Object.assign({},...results.map(r=>r.days))
+   el('week').textContent=''
+   for(const d of dates){
+     const day=document.createElement('time'),n=document.createElement('b')
+     day.dateTime=d;day.className=days[d]||'unknown'
+     day.textContent=new Date(d).toLocaleDateString('ro-RO',{weekday:'short',timeZone:'UTC'})
+     n.textContent=d.slice(-2)
+     day.title=d+' · '+({present:'Prezent',absent:'Absent',leave:'Învoire'}[days[d]]||'Fără date')
+     day.setAttribute('aria-label',day.title)
+     day.append(n);el('week').append(day)
+   }
+   el('weekNote').textContent=results.find(r=>r.note)?.note||'Verde · prezent   /   Roșu · absent   /   Galben · învoit   /   Gri · fără date'
+ }catch{el('week').textContent='Prezențele nu sunt disponibile momentan.'}
+}
+
 async function init(){
   const res = await fetch("/me");
   const user = await res.json();
@@ -571,11 +645,7 @@ async function init(){
   if(!user) { location.href="/login"; return; }
 
   document.getElementById("navUsername").textContent = user.displayName || user.username;
-  document.querySelector('.hero-title').textContent = user.org==='sputnik'?'Sputnik':'Bratva';
-  document.querySelector('.hero-label').textContent = user.rank || 'Panel';
-
-  document.getElementById("statRole").textContent = user.role === "leader" ? "Lider" : "Membru";
-
+  homeData(user)
   // Show admin links only for leaders
   if(user.manage?.length || user.role === "leader"){
     document.getElementById("adminLink").style.display = "";
@@ -591,13 +661,11 @@ async function init(){
     const bCount = bratva.filter(r => r.discordId && !r.retired).length;
     const sCount = sputnik.filter(r => r.discordId).length;
 
-    document.getElementById("statBratva").textContent = bCount;
+    document.getElementById("statBratva").textContent = bCount+" / 35";
     document.getElementById("statSputnik").textContent = sCount;
-    document.getElementById("statTotal").textContent = bCount + sCount;
   } catch(e) {
     document.getElementById("statBratva").textContent = "N/A";
     document.getElementById("statSputnik").textContent = "N/A";
-    document.getElementById("statTotal").textContent = "N/A";
   }
 }
 

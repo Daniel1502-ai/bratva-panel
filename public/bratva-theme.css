@@ -191,3 +191,33 @@ body[data-roster] .sb-user-icon{font-size:0}
 .points-week span,.personal-points small{font-size:12px;color:#c5bec5}
 .points-goal{margin-bottom:8px}
 .points-goal progress{display:block;width:100%;height:10px;accent-color:#f6324b;margin-top:8px}
+
+.hub .main-content .hero .hero-title{font:800 clamp(30px,4.2vw,66px)/1.08 var(--display)!important;overflow-wrap:anywhere;letter-spacing:-.02em!important}
+.hub .hero-sub:first-letter{text-transform:uppercase}
+#openSelf{align-self:flex-start;border:1px solid #ff667844;border-radius:10px;padding:10px 16px;margin-top:16px;background:#ca1932;color:white;cursor:pointer;font:700 13px var(--face)}
+#openSelf:hover{background:#e2213f}
+.pulse{margin:0 32px 22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:14px}
+.pulse article,.my-history{background:#141417;border:1px solid #ffffff14;border-radius:16px;padding:20px;font:600 14px/1.5 var(--face);color:#c3bfc9;min-width:0}
+.pulse header,.pulse #homeTasks a{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pulse header{color:white;font-weight:800;font-size:16px;margin-bottom:16px}
+.pulse a{color:#ff7583;text-decoration:none;font:700 13px var(--face)}
+.pulse #homeTasks a{color:white;border-top:1px solid #ffffff14;padding:10px 0;overflow-wrap:anywhere}
+.pulse a:hover{text-decoration:underline}
+.pulse small,.my-history small,.attendance-ratio{display:block;color:#b9b5c1;font:500 12px/1.55 var(--face)}
+#week{display:flex;gap:5px;margin-bottom:14px}
+#week time{text-align:center;background:#25252b;border-radius:10px;padding:10px 0;flex:1;font-size:11px}
+#week b{display:block;font:700 22px var(--display)}
+#week .present{background:#123d30;color:#84efb0}
+#week .absent{background:#461723;color:#ff909c}
+#week .leave{background:#46341b;color:#ffcf74}
+#scoreText{display:block;font:700 25px var(--display);color:white;margin-bottom:10px}
+#scoreBar{accent-color:#ea304b;width:100%;margin-bottom:10px}
+.my-profile [hidden]{display:none!important}
+.profile-menu{display:flex;flex-wrap:wrap;gap:6px;padding:14px;background:#121216;border-bottom:1px solid #ffffff14}
+.member-sheet .profile-menu button{margin:0;width:auto;flex:1 0 auto;padding:10px;font-size:13px;background:#1f1f25;color:#d4d0d5}
+.member-sheet .profile-menu button[aria-pressed=true]{background:#5b1522;color:#fff;box-shadow:inset 0 0 0 1px #ff5b7166}
+.my-history{border-radius:0;padding:24px}
+.my-history h3{margin:0 0 14px;color:#fff;font:700 23px var(--display);text-transform:uppercase}
+.my-history article{padding:12px 0;border-top:1px solid #ffffff14;overflow-wrap:anywhere}
+.attendance-ratio{margin-bottom:8px}
+@media(max-width:760px){.pulse{margin:0 14px 18px}.pulse article{padding:14px}}

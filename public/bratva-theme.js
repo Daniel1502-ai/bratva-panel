@@ -178,6 +178,51 @@ async function personalFines(sheet){
    render()
  }catch{summary.textContent='Istoricul nu a putut fi încărcat.';filter.hidden=true}
 }
+function profileSections(sheet){
+ const history=document.createElement('section')
+ history.className='my-history'
+ history.innerHTML='<h3>Învoirile mele</h3><div role="status">Se încarcă…</div>'
+ sheet.lastElementChild.before(history)
+ const menu=document.createElement('nav')
+ menu.className='profile-menu'
+ menu.setAttribute('aria-label','Secțiuni profil')
+ const panels=[...sheet.children].filter(el=>el.matches('.profile-columns,.personal-fines,.personal-points,.my-history'))
+ for(const panel of panels){
+   const b=document.createElement('button')
+   b.textContent=panel.querySelector('h3')?.textContent||'Profil și prezențe'
+   b.onclick=()=>{
+     panels.forEach((p,i)=>{
+       p.hidden=p!==panel
+       menu.children[i].setAttribute('aria-pressed',String(p===panel))
+     })
+     sheet.scrollTop=0
+     if(panel===history&&!history.dataset.loaded)loadHistory()
+   }
+   menu.append(b)
+ }
+ sheet.prepend(menu)
+ menu.firstElementChild.click()
+ async function loadHistory(){
+   const list=history.lastElementChild
+   history.dataset.loaded='1'
+   try{
+     const [me,rows]=await Promise.all(['/me','/invoiri'].map(async url=>{
+       const r=await fetch(url,{cache:'no-store'})
+       if(!r.ok||r.redirected)throw Error()
+       return r.json()
+     }))
+     const own=rows.filter(r=>r.userId===me.id)
+     list.textContent=own.length?'':'Nu ai învoiri în această facțiune.'
+     const date=d=>d.split('-').reverse().join('.')
+     for(const r of own){
+       const entry=document.createElement('article'),note=document.createElement('small')
+       entry.textContent=date(r.startDate)+' '+(r.startTime||r.ora||'')+' → '+date(r.endDate)+' '+(r.endTime||'')
+       note.textContent=(r.activa?'Activă · ':'')+(r.motiv||'Fără motiv completat')
+       entry.append(note);list.append(entry)
+     }
+   }catch{delete history.dataset.loaded;list.textContent='Istoricul este indisponibil momentan.'}
+ }
+}
 async function openMine(){
  if(document.getElementById('myProfile'))return
  const sheet=document.createElement('dialog')
@@ -197,6 +242,7 @@ async function openMine(){
    if(!sheet.open)return
    if(data.org==='sputnik')personalPoints(sheet)
    personalFines(sheet)
+   profileSections(sheet)
    portrait(info,data.avatar)
    info.querySelector('h2').textContent=data.name||'Membru'
    const fields=[['Organizație',({bratva:'Bratva',sputnik:'Sputnik',service:'Service'})[data.org]||'Fără organizație'],['Grad',data.rank],['CNP FiveM',data.cnp],['Telefon',data.phone]]
@@ -228,8 +274,7 @@ function calendar(box,id,org){
  let [year,month]=today.split('-').map(Number)
  let version=0
  box.innerHTML='<div class="eyebrow">Prezență zonă</div><div class="cal-controls"><button type="button" aria-label="Luna anterioară">‹</button><select aria-label="Lună"></select><select aria-label="An"></select><button type="button" aria-label="Luna următoare">›</button></div><div class="cal-grid"></div><div class="cal-key"><span class="present">Prezent</span><span class="absent">Absent</span><span class="leave">Învoire</span><span>Fără date</span></div><div class="cal-status" role="status"></div>'
- const mine=box.closest('.my-profile')
- if(mine){
+ {
    const stats=document.createElement('div')
    stats.className='my-totals'
    stats.innerHTML='<div><strong data-count="present">—</strong>Prezențe</div><div><strong data-count="absent">—</strong>Absențe</div><div><strong data-count="leave">—</strong>Învoiri</div>'
@@ -246,6 +291,15 @@ function calendar(box,id,org){
    for(const count of box.querySelectorAll('[data-count]')){
      count.textContent=loaded?Object.values(days).filter(value=>value===count.dataset.count).length:'—'
    }
+   const attended=Object.values(days).filter(v=>v==='present').length
+   const recorded=attended+Object.values(days).filter(v=>v==='absent').length
+   let ratio=box.querySelector('.attendance-ratio')
+   if(!ratio){
+     ratio=document.createElement('div')
+     ratio.className='attendance-ratio'
+     grid.before(ratio)
+   }
+   ratio.textContent=recorded?'Prezență lunară · '+Math.round(attended*100/recorded)+'% din '+recorded+' zile cu prezență sau absență':''
    grid.replaceChildren()
    for(const name of ['Lu','Ma','Mi','Jo','Vi','Sâ','Du']){
      const el=document.createElement('span');el.textContent=name;grid.append(el)
