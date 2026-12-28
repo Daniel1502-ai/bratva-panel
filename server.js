@@ -2,7 +2,6 @@ const express = require("express");
 
 const session = require("express-session");
 const Database = require("better-sqlite3");
-const bcrypt = require("bcrypt");
 const path = require("path");
 
 const app = express();
@@ -241,63 +240,11 @@ function isLeaderUser(user) {
 
 ensureColumn('users','discordId TEXT')
 require('./discord').install(app,db,process.env,notifyPanel)
+app.post(['/login','/register'],(req,res)=>res.status(410).send('Folosește autentificarea Discord.'))
 app.use((req,res,next)=>{
- const u=req.session.user
- if(!u)return next()
- if(u.org==='service' && !/^\/(service|notifications|invoiri|amenzi-data|admin|tasks|my-member-name|members|bratva-members)/i.test(req.path))return res.sendStatus(403)
- if(u.org!=='service' && /^\/(service|admin\/users\/)/i.test(req.path))return res.sendStatus(403)
+ if(req.session.user?.org==='service'||/^\/admin\/users(?:\/|$)/i.test(req.path))return res.sendStatus(403)
  next()
 })
-app.post("/login", async (req, res) => {
-    const { username, password, org } = req.body;
-    const user = db.prepare("SELECT * FROM users WHERE username=?").get(username);
-    if (!user || user.org!=='service'||org!=='service'||user.discordId) return res.status(401).send("User invalid");
-    const ok = await bcrypt.compare(password, user.password);
-    if (!ok) return res.status(401).send("Parolă greșită");
-    delete user.password;
-    req.session.regenerate(err=>{
-      if(err)return res.sendStatus(500)
-      req.session.user=user
-      res.send("OK")
-    })
-    return;
-});
-
-app.post("/register", async (req, res) => {
-    const { username, password, cnp, org } = req.body;
-    const orgVal = (org || 'bratva').toLowerCase() === 'service' ? 'service' : 'bratva';
-    if(orgVal!=='service')return res.sendStatus(403);
-    if (!username || !password) return res.status(400).send("Date incomplete");
-    if (password.length < 6) return res.status(400).send("Parola prea scurta");
-    if (!cnp || cnp.trim() === '') return res.status(400).send("CNP-ul este obligatoriu");
-
-    let member;
-    if (orgVal === 'service') {
-        member = db.prepare(`SELECT nume FROM service WHERE cnp=? LIMIT 1`).get(cnp.trim());
-    } else {
-        member = db.prepare(`SELECT nume FROM bratva WHERE cnp=?`).get(cnp.trim());
-        if (!member) {
-            for (const pn of getSputnikPages()) {
-                ensureSputnikTable(pn);
-                member = db.prepare(`SELECT nume FROM ${sputnikTable(pn)} WHERE cnp=?`).get(cnp.trim());
-                if (member) break;
-            }
-        }
-    }
-    if (!member) return res.status(403).send("CNP-ul nu este înregistrat în organizație");
-
-    const existing = db.prepare("SELECT id FROM users WHERE username=?").get(username);
-    if (existing) return res.status(409).send("Username deja folosit");
-
-    const existingCnp = db.prepare("SELECT id FROM users WHERE cnp=?").get(cnp.trim());
-    if (existingCnp) return res.status(409).send("CNP deja înregistrat");
-
-    const hash = await bcrypt.hash(password, 10);
-    db.prepare("INSERT INTO users (username,password,role,cnp,org) VALUES (?,?,?,?,?)")
-      .run(username, hash, "member", cnp.trim(), orgVal);
-    res.send("OK");
-});
-
 // ---------- BRATVA ----------
 app.get("/bratva", requireAuth, (req, res) => {
     const rows = db.prepare("SELECT * FROM bratva").all();
@@ -365,31 +312,6 @@ app.post("/sputnik2", requireRole("leader"), (req, res) => {
     const stmt = db.prepare(`INSERT INTO sputnik2 (nume,cnp,telefon,grad,task,taskAvansari,invoire,prezenta) VALUES (?,?,?,?,?,?,?,?)`);
     for (const d of req.body) stmt.run(d.nume, d.cnp, d.telefon, d.grad, d.task, d.taskAvansari, d.invoire, d.prezenta);
     res.send("Saved");
-});
-
-// ---------- SERVICE ----------
-app.get("/service", requireAuth, (req, res) => {
-    const rows = db.prepare("SELECT * FROM service").all();
-    const set = getActiveInvoireCnps((req.session.user.org || 'bratva').toLowerCase());
-    rows.forEach(r => {
-        r.invoire = (r.cnp && set.has(r.cnp.trim())) ? "Da" : "Nu";
-        const amenda = db.prepare(`SELECT id FROM amenzi WHERE cnp=? AND status='activa' LIMIT 1`).get(r.cnp || '');
-        r.amendaActiva = amenda ? 1 : 0;
-    });
-    res.json(rows);
-});
-
-app.post("/service", requireRole("leader"), (req, res) => {
-    db.prepare("DELETE FROM service").run();
-    const stmt = db.prepare(`INSERT INTO service (nume,cnp,grad,pontaj,telefon) VALUES (?,?,?,?,?)`);
-    for (const d of req.body) stmt.run(d.nume, d.cnp, d.grad, d.pontaj, d.telefon || '');
-    res.send("Saved");
-});
-
-// ---------- SERVICE MEMBERS LIST ----------
-app.get("/service-members", requireAuth, (req, res) => {
-    const rows = db.prepare(`SELECT nume, cnp FROM service WHERE nume IS NOT NULL AND nume!='' ORDER BY nume`).all();
-    res.json(rows);
 });
 
 // ---------- TASKS ----------
@@ -629,25 +551,6 @@ app.post("/notifications/read-all", requireAuth, (req, res) => {
 });
 
 // ---------- ADMIN ----------
-app.get("/admin/users", requireRole("leader"), (req, res) => {
-    const userOrg = (req.session.user.org || 'bratva').toLowerCase();
-    res.json(db.prepare("SELECT id,username,role,cnp FROM users WHERE COALESCE(org,'bratva')=? ORDER BY id ASC").all(userOrg));
-});
-
-app.patch("/admin/users/:id/role", requireRole("leader"), (req, res) => {
-    const { role } = req.body;
-    if (!["leader", "member"].includes((role || "").toLowerCase())) return res.status(400).send("Rol invalid");
-    if (parseInt(req.params.id) === req.session.user.id) return res.status(403).send("Nu îți poți schimba propriul rol");
-    db.prepare("UPDATE users SET role=? WHERE id=? AND org='service'").run(role.toLowerCase(), req.params.id);
-    res.send("OK");
-});
-
-app.delete("/admin/users/:id", requireRole("leader"), (req, res) => {
-    if (parseInt(req.params.id) === req.session.user.id) return res.status(403).send("Nu te poți șterge pe tine însuți");
-    db.prepare("DELETE FROM users WHERE id=? AND org='service'").run(req.params.id);
-    res.send("OK");
-});
-
 // ---------- INVOIRI ----------
 function addDays(dateStr, days) {
     const d = new Date(dateStr + "T00:00:00");
@@ -964,6 +867,7 @@ app.get('/task',               (req, res) => res.sendFile('task.html',          
 app.get('/calculator',         (req, res) => res.sendFile('calculator.html',       { root: 'public' }));
 app.get('/invoiri-panel',      (req, res) => res.sendFile('invoiri.html',          { root: 'public' }));
 app.get('/admin',              (req, res) => res.sendFile('admin.html',            { root: 'public' }));
+app.get('/service-profil', (req,res)=>res.sendFile('service-dashboard.html',{root:'public'}));
 app.get('/service-panel',      (req, res) => res.sendFile('service-dashboard.html',{ root: 'public' }));
 app.get('/service-evidenta',   (req, res) => res.sendFile('service-evidenta.html', { root: 'public' }));
 app.get('/service-invoiri',    (req, res) => res.sendFile('service-invoiri.html',  { root: 'public' }));

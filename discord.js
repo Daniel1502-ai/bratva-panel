@@ -9,7 +9,7 @@ const serverNames={
 }
 const requiredRoles=[...ranks,'BRATVA','SPUTNIK']
 const knownRoles=[...requiredRoles,'Manager Site']
-const sections=['bratva','sputnik','service']
+const sections=['bratva','sputnik']
 function access(ids,map){
   const has=name=>!!map[name] && ids.includes(map[name])
   const b=ranks.slice(0,6).find(has),s=ranks.slice(7).find(has)
@@ -97,21 +97,28 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
  const wrap=fn=>async(req,res,next)=>{
    try{await fn(req,res,next)}catch{res.status(503).send('Conectarea nu este disponibilă. Reîncearcă din /login.')}
  }
- app.get('/auth/discord',(req,res)=>{
+ const atelier=require('./workshop').install(app,db,{guild,bot,discord})
+ app.get(['/auth/discord','/auth/service'],(req,res)=>{
    const state=randomBytes(32).toString('hex')
-   req.session.oauth={state,until:Date.now()+300000}
+   req.session.oauth={state,workshop:req.path==='/auth/service',until:Date.now()+300000}
    res.redirect('https://discord.com/oauth2/authorize?'+new URLSearchParams({client_id,redirect_uri,response_type:'code',scope:'identify',state}))
  })
  app.get('/auth/discord/callback',wrap(async(req,res)=>{
    const oauth=req.session.oauth
    delete req.session.oauth
-   if(!oauth||oauth.until<Date.now()||oauth.state!==req.query.state||typeof req.query.code!=='string') return res.redirect('/login?error=state')
+   if(!oauth||oauth.until<Date.now()||oauth.state!==req.query.state||typeof req.query.code!=='string') return res.redirect(oauth?.workshop?'/service-login?error=state':'/login?error=state')
+   try{
    const token=await discord('/oauth2/token',{method:'POST',body:new URLSearchParams({client_id,client_secret,redirect_uri,grant_type:'authorization_code',code:req.query.code})})
    const {id}=await discord('/users/@me',{headers:{Authorization:'Bearer '+token.access_token}})
+   if(oauth.workshop){
+     if(!valid(id))return res.redirect('/service-login?error=state')
+     return await atelier.login(req,res,id)
+   }
    if(!valid(id)||!await profile(id,true)) return res.redirect('/login?error=role')
    await new Promise((ok,fail)=>req.session.regenerate(err=>err?fail(err):ok()))
    req.session.discordId=id
    res.redirect(lookup.get(id)?'/dashboard':'/login?cnp=1')
+   }catch(err){if(oauth.workshop)return res.redirect('/service-login?error=discord');throw err}
  }))
  app.post('/logout',(req,res)=>req.session.destroy(()=>res.send('OK')))
  app.use(wrap(async(req,res,next)=>{

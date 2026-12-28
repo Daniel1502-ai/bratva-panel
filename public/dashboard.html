@@ -456,7 +456,7 @@
 <nav id="managerSections" hidden aria-label="Administrare site" style="margin:14px 36px 22px">
   <strong style="margin-right:12px">Manager Site</strong>
   <select aria-label="Secțiunea activă" style="background:#18191f;color:#fff;border:1px solid #666;padding:9px 14px;border-radius:6px">
-    <option value="bratva">Bratva</option><option value="sputnik">Sputnik</option><option value="service">Service</option>
+    <option value="bratva">Bratva</option><option value="sputnik">Sputnik</option>
   </select>
 </nav>
 <div class="stats-bar">
@@ -560,7 +560,7 @@ async function init(){
         const org=select.value
         const result=await fetch('/manager-section',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({org})})
         if(result.status!==204)throw Error()
-        location.replace(org==='service'?'/service-panel':'/dashboard')
+        location.replace('/dashboard')
       }catch{
         select.value=user.org
         select.disabled=false
