@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<defs>
+<linearGradient id="metal" x2=".28" y2="1"><stop stop-color="#f0ffff"/><stop offset=".18" stop-color="#7cfff1"/><stop offset=".45" stop-color="#1bcac1"/><stop offset=".54" stop-color="#08798f"/><stop offset=".8" stop-color="#27dccb"/><stop offset="1" stop-color="#076080"/></linearGradient>
+<linearGradient id="edge" x2="1" y2=".6"><stop stop-color="#13a2b3"/><stop offset=".46" stop-color="#dffffe"/><stop offset=".52" stop-color="#40ebda"/><stop offset="1" stop-color="#08758d"/></linearGradient>
+<radialGradient id="hub"><stop stop-color="#154761"/><stop offset="1" stop-color="#061b2e"/></radialGradient>
+<path id="tooth" d="M170 48 178 15 222 15 230 48Z" fill="url(#metal)" stroke="#59f6ea" stroke-width="2"/>
+<g id="tool">
+<path d="M183 129C149 115 147 73 175 55V92L200 106 225 92V55C253 73 251 115 217 129L215 280 230 299 224 331 200 345 176 331 170 299 185 280Z" fill="url(#metal)" stroke="#051929" stroke-width="10" stroke-linejoin="round"/>
+<path d="M183 129C149 115 147 73 175 55V92L200 106 225 92V55C253 73 251 115 217 129L215 280 230 299 224 331 200 345 176 331 170 299 185 280Z" fill="url(#metal)" stroke="url(#edge)" stroke-width="3" stroke-linejoin="round"/>
+<path d="M194 141 200 135 206 141V274L200 280 194 274Z" fill="#075772"/>
+<path d="M200 292 216 301V319L200 328 184 319V301Z" fill="#082336" stroke="#81fff1" stroke-width="2"/>
+</g></defs>
+<use href="#tooth" transform="rotate(0 200 200)"/>
+<use href="#tooth" transform="rotate(30 200 200)"/>
+<use href="#tooth" transform="rotate(60 200 200)"/>
+<use href="#tooth" transform="rotate(90 200 200)"/>
+<use href="#tooth" transform="rotate(120 200 200)"/>
+<use href="#tooth" transform="rotate(150 200 200)"/>
+<use href="#tooth" transform="rotate(180 200 200)"/>
+<use href="#tooth" transform="rotate(210 200 200)"/>
+<use href="#tooth" transform="rotate(240 200 200)"/>
+<use href="#tooth" transform="rotate(270 200 200)"/>
+<use href="#tooth" transform="rotate(300 200 200)"/>
+<use href="#tooth" transform="rotate(330 200 200)"/>
+<circle cx="200" cy="200" r="159" fill="url(#metal)" stroke="url(#edge)" stroke-width="4"/>
+<circle cx="200" cy="200" r="136" fill="url(#hub)" stroke="#064e6b" stroke-width="6"/>
+<circle cx="200" cy="200" r="129" fill="none" stroke="url(#edge)" stroke-width="3"/>
+<circle cx="200" cy="200" r="114" fill="none" stroke="#2bd7d1" stroke-opacity=".55" stroke-width="7" stroke-dasharray="2 10" pathLength="720"/>
+<path d="M93 184H132L148 200 132 216H93L108 200ZM307 184H268L252 200 268 216H307L292 200Z" fill="url(#metal)"/>
+<use href="#tool" transform="rotate(45 200 200)"/><use href="#tool" transform="rotate(-45 200 200)"/>
+<path d="M200 157 239 179V221L200 244 161 221V179Z" fill="#082035" stroke="url(#edge)" stroke-width="6"/>
+<path d="M222 182H190L179 193 186 204H208L204 210H180L177 218H209L221 207 215 196H192L196 190H219Z" fill="url(#metal)"/>
+</svg>

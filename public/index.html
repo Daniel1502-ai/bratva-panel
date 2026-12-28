@@ -1,98 +1,57 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ro">
 <head>
-<meta charset="UTF-8">
-<title>Selectează Facțiunea</title>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Selectează facțiunea</title>
+<link rel="icon" href="/bratva-lion.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800&family=Manrope:wght@600;800&display=swap">
 <style>
-  *{margin:0;padding:0;box-sizing:border-box}
-  html,body{height:100%;overflow:hidden;font-family:'Rajdhani',sans-serif;background:#000;color:#fff}
-  .split{position:relative;width:100vw;height:100vh;overflow:hidden}
-
-  .side{
-    position:absolute;top:0;bottom:0;width:100%;
-    display:flex;align-items:center;
-    cursor:pointer;
-    transition:filter .45s ease;
-    background-size:cover;background-position:center;
-    text-decoration:none;color:#fff;
-  }
-  .left{
-    background-image:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.55)),url("https://i.imgur.com/gE4Jskd.jpeg");
-    clip-path:polygon(0 0,55% 0,45% 100%,0 100%);
-    filter:brightness(.6);
-    justify-content:center;padding-right:40%;
-  }
-  .right{
-    background-image:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.55)),url("https://i.imgur.com/7YqgLz2.jpeg");
-    clip-path:polygon(55% 0,100% 0,100% 100%,45% 100%);
-    filter:brightness(.6);
-    justify-content:center;padding-left:40%;
-  }
-  .side:hover{filter:brightness(.95);z-index:3;}
-  .content{text-align:center;transition:transform .4s ease,opacity .4s ease;transform:translateY(8px);opacity:.8;}
-  .side:hover .content{transform:translateY(0);opacity:1;}
-  .side h1{font-family:'Bebas Neue',sans-serif;font-size:6vw;letter-spacing:12px;line-height:1;}
-  .side p{margin-top:20px;font-size:13px;letter-spacing:5px;text-transform:uppercase;opacity:.75;text-shadow:0 2px 12px rgba(0,0,0,.8);}
-  .left h1{color:#e74c3c;text-shadow:0 0 40px rgba(200,30,20,.7);}
-  .right h1{color:#4aa3ff;text-shadow:0 0 40px rgba(50,130,255,.7);}
-  .left:hover h1{text-shadow:0 0 60px rgba(231,76,60,.9);}
-  .right:hover h1{text-shadow:0 0 60px rgba(74,163,255,.9);}
-
-  .divider{
-    position:absolute;top:0;bottom:0;left:50%;
-    width:3px;transform:translateX(-50%) skewX(-12.5deg);
-    background:linear-gradient(180deg,transparent 0%,rgba(255,255,255,.5) 30%,rgba(255,255,255,.5) 70%,transparent 100%);
-    pointer-events:none;z-index:5;
-    box-shadow:0 0 20px rgba(255,255,255,.2);
-  }
-  .brand{
-    position:absolute;top:22px;left:50%;transform:translateX(-50%);
-    z-index:10;font-family:'Bebas Neue',sans-serif;
-    letter-spacing:8px;font-size:16px;color:rgba(255,255,255,.7);
-    text-shadow:0 2px 12px rgba(0,0,0,.9);pointer-events:none;white-space:nowrap;
-  }
-  .back-btn{
-    position:absolute;top:22px;z-index:10;
-    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:12px;
-    letter-spacing:2px;text-transform:uppercase;text-decoration:none;
-    color:rgba(255,255,255,.65);background:rgba(0,0,0,.45);
-    border:1px solid rgba(255,255,255,.2);padding:7px 16px;border-radius:3px;
-    backdrop-filter:blur(6px);transition:color .2s,border-color .2s,background .2s;
-  }
-  .back-left{left:22px;}
-  .back-left:hover{color:#e74c3c;border-color:rgba(231,76,60,.6);background:rgba(192,57,43,.15);}
-  .back-right{right:22px;}
-  .back-right:hover{color:#4aa3ff;border-color:rgba(74,163,255,.6);background:rgba(36,119,201,.15);}
-
-  @media(max-width:700px){
-    .side h1{font-size:12vw;letter-spacing:6px;}
-    .side p{font-size:11px;letter-spacing:3px;}
-    .left{padding-right:5%;}.right{padding-left:5%;}
-  }
-</style>
-
-<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/bratva-lion.png"><link rel="stylesheet" href="/bratva-theme.css">
-
-</head>
-<body class="gateway">
-<div class="split">
-  <div class="brand">SELECTEAZĂ FACȚIUNEA</div>
-  <a class="side left" href="/bratva-login.html">
-    <div class="content">
-      <h1>BRATVA</h1>
-      <p>Frăția Roșie</p>
-    </div>
-  </a>
-
-  <a class="side right" href="/service-login.html">
-    <div class="content">
-      <h1>⚙ SERVICE</h1>
-      <p>Mecanici &amp; Suport</p>
-    </div>
-  </a>
-
-  <div class="divider"></div>
-</div>
-</body>
-</html>
+*{box-sizing:border-box;margin:0}
+body{background:#080b11;color:white;font:600 14px Manrope,system-ui,sans-serif}
+main{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-height:100vh;min-height:100svh;overflow:hidden}
+h1{position:absolute;z-index:3;top:clamp(16px,5vh,60px);left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;gap:18px;align-items:center;font-size:clamp(10px,1vw,14px);font-weight:800;letter-spacing:.32em;padding-left:.32em;text-transform:uppercase;pointer-events:none}
+h1:before,h1:after{content:"";width:clamp(22px,6vw,104px);height:1px;background:linear-gradient(90deg,transparent,#ffffff80)}
+h1:after{transform:rotate(180deg)}
+a{--accent:#ff6668;--glow:231,21,49;--base:#180b11;--center:25%;position:relative;grid-area:1/1/2/3;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding-block:clamp(68px,10vh,110px);color:inherit;text-decoration:none;background:radial-gradient(ellipse 42% 72% at var(--center) 44%,rgba(var(--glow),.30),transparent 90%),linear-gradient(180deg,#090a10,var(--base) 43%,#08090e);clip-path:polygon(0 0,55% 0,45% 100%,0 100%)}
+.service{--accent:#52e9d7;--glow:0,169,193;--base:#081a2b;--center:75%;clip-path:polygon(55% 0,100% 0,100% 100%,45% 100%)}
+a:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#ffffff09 1px,transparent 1px),linear-gradient(90deg,#ffffff09 1px,transparent 1px);background-size:54px 54px;mask-image:radial-gradient(ellipse 31% 52% at var(--center) 45%,black,transparent)}
+main:after{content:"";pointer-events:none;position:absolute;inset:0;background:linear-gradient(transparent,#ffffff65 35%,#ffffff65 65%,transparent);clip-path:polygon(calc(55% - 1px) 0,calc(55% + 1px) 0,calc(45% + 1px) 100%,calc(45% - 1px) 100%)}
+.stack{position:relative;grid-column:1;display:grid;justify-items:center;align-content:center;text-align:center;text-transform:uppercase}
+.service .stack{grid-column:2}
+.mark{width:min(27vw,39vh,415px);aspect-ratio:1;display:grid;place-items:center;filter:drop-shadow(0 16px 18px #0006);transition:transform .32s ease,filter .32s ease}
+.mark>*{width:100%;height:100%;object-fit:contain}
+.stack .mark img[src="/bratva-lion.png"]{transform:translateX(-2%)}
+h2{font:800 clamp(42px,min(6vw,10vh),112px)/1 "Barlow Condensed",Impact,sans-serif;letter-spacing:.085em;padding-left:.085em;color:var(--accent);margin-top:clamp(10px,2vh,26px)}
+p{font-size:clamp(10px,1vw,14px);color:#e0e4eb;letter-spacing:.25em;padding-left:.25em;margin-top:12px}
+.enter{margin-top:clamp(20px,4vh,52px);height:44px;min-width:154px;border-radius:24px;border:1px solid rgba(var(--glow),.65);background:rgba(var(--glow),.09);font:800 12px Manrope,system-ui,sans-serif;letter-spacing:.13em;display:flex;align-items:center;justify-content:center;gap:16px;transition:background .2s,color .2s}
+.enter:after{content:"→";font:20px system-ui}
+a:is(:hover,:focus-visible) .enter{background:var(--accent);color:#090c13}
+a:is(:hover,:focus-visible) .mark{transform:scale(1.045);filter:drop-shadow(0 10px 24px rgba(var(--glow),.36))}
+a:focus-visible .enter{outline:2px solid white;outline-offset:5px}
+@media(max-aspect-ratio:4/5),(max-width:640px) and (orientation:portrait){
+ main{grid-template-columns:1fr;grid-template-rows:auto 1fr 1fr}
+ h1{position:static;transform:none;justify-content:center;padding-block:18px;gap:10px}
+ main:after{display:none}
+ a,.service{grid-area:auto;grid-template-columns:1fr;clip-path:none;--center:50%;padding:20px 8px}
+ .service{border-top:1px solid #ffffff36}
+ .service .stack{grid-column:1}
+ .mark{width:clamp(100px,min(50vw,21svh),300px)}
+ h2{font-size:clamp(34px,5svh,64px);margin-top:6px}
+ p{margin-top:6px}
+ .enter{height:36px;margin-top:12px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ h1{top:10px}a{padding-block:36px}.mark{width:32svh}h2{font-size:9svh;margin-top:4px}p{margin-top:5px}.enter{margin-top:10px;height:34px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body><main>
+<h1>Selectează facțiunea</h1>
+<a href="/bratva-login.html"><div class="stack">
+<div class="mark"><img src="/bratva-lion.png" alt=""></div>
+<h2>Bratva</h2><p>Frăția Roșie</p><span class="enter">Intră</span></div></a>
+<a class="service" href="/service-login.html"><div class="stack">
+<div class="mark"><img src="/atelier-emblema.svg" alt=""></div>
+<h2>Service</h2><p>Mecanici &amp; suport</p><span class="enter">Intră</span></div></a>
+</main></body></html>
