@@ -143,6 +143,7 @@ function install(app,db,{guild,bot,discord}){
        const value=action==='phone'?phone:Math.round(hours*100)/100
        sql('INSERT INTO workshop_people(uid,'+action+',revision) VALUES(?,?,1) ON CONFLICT(uid) DO UPDATE SET '+action+'=excluded.'+action+',revision=revision+1').run(uid,value)
        log((action==='phone'?'Telefon actualizat':'Pontaj · '+value+' h')+' · '+target.name)
+       if(action==='hours')return res.json({hours:value,revision:lookup(uid).revision})
      }
    }
    res.sendStatus(204)

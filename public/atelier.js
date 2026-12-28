@@ -40,7 +40,7 @@ const box=(title,body,extra='')=>'<section class="box"><div class="row"><h2>'+ti
 const filter='<input id="filter" type="search" aria-label="Caută în tabel" placeholder="Caută în tabel…">'
 const action=(a,id,label)=>'<button data-action="'+a+'" data-id="'+id+'" class="'+(a==='paid'?'':'danger')+'">'+label+'</button>'
 const input=(label,name,type,attrs='')=>'<label>'+label+'<input type="'+type+'" name="'+name+'" '+attrs+' required></label>'
-const edit=(m,k)=>'<form class="inline" data-form="'+k+'" data-uid="'+m.id+'"><input aria-label="'+(k==='phone'?'Telefon':'Ore')+'" name="'+k+'" '+(k==='phone'?'type="tel" inputmode="numeric" pattern="[0-9]{0,15}"':'required type="number" step="0.01" min="0" max="10000"')+' value="'+esc(m[k])+'"><button>Salvează</button></form>'
+const edit=(m,k)=>k==='hours'?'<div class="inline"><input aria-label="Ore '+esc(m.name)+'" data-hour="'+m.id+'" type="number" step="0.01" min="0" max="10000" required value="'+m.hours+'"><small role="status"></small></div>':'<form class="inline" data-form="'+k+'" data-uid="'+m.id+'"><input aria-label="'+(k==='phone'?'Telefon':'Ore')+'" name="'+k+'" '+(k==='phone'?'type="tel" inputmode="numeric" pattern="[0-9]{0,15}"':'required type="number" step="0.01" min="0" max="10000"')+' value="'+esc(m[k])+'"><button>Salvează</button></form>'
 function setup(){
  active=new Set(data.leaves.filter(l=>l.start<=data.now&&data.now<l.finish).map(l=>l.uid))
  openFines=data.fines.filter(f=>!f.paid)
@@ -61,7 +61,7 @@ function content(){
  box('Top pontaje',table(['Loc','Angajat','Ore','Bonus'],ranked.filter(m=>m.hours>0).slice(0,5).map((m,i)=>[i+1,person(m),m.hours+' h',money(m.bonus)])),link('pontaje','Toate pontajele →','button'))
  if(page==='profil')return box('Date personale',person(me)+'<p>CNP FiveM · '+esc(me.cnp)+'</p><p>Telefon în joc</p>'+edit(me,'phone'))+metrics+box('Salariul meu','<p>Bază '+money(me.base)+' + bonus '+money(me.bonus)+' = <b>'+money(me.total)+'</b></p><progress value="'+me.hours+'" max="25"></progress>')
  if(page==='evidenta')return box('Personal · '+staff.length,(data.contactNote?'<p role="status">'+esc(data.contactNote)+'</p>':'')+table(['Nume și prenume','CNP FiveM','Telefon','Pontaj','Învoire'],staff.map(m=>[person(m),esc(m.cnp||'—'),director?edit(m,'phone'):esc(m.phone||'—'),m.hours+' h',active.has(m.id)?pill('Învoit','warn'):'—'])),filter)
- if(page==='pontaje')return box('Ore și salarii','<p>Salariu de bază de $500.000 la 25 h. Primii cinci angajați cu ore înregistrate primesc bonus de clasament.</p>'+table(['Loc','Angajat','Ore','Bază','Bonus','Total'],ranked.map((m,i)=>[m.hours?i+1:'—',person(m),director?edit(m,'hours'):m.hours+' h',money(m.base),money(m.bonus),'<b>'+money(m.total)+'</b>'])),filter)
+ if(page==='pontaje')return box('Ore și salarii','<p>Orele se salvează automat. Salariu de bază de $500.000 la 25 h. Primii cinci angajați cu ore înregistrate primesc bonus de clasament.</p>'+table(['Loc','Angajat','Ore','Bază','Bonus','Total'],ranked.map((m,i)=>[m.hours?i+1:'—',person(m),director?edit(m,'hours'):m.hours+' h',money(m.base),money(m.bonus),'<b>'+money(m.total)+'</b>'])),filter)
  if(page==='invoiri')return box('Învoire nouă','<form data-form="leave" class="grid">'+input('Început · ora României','start','datetime-local','value="'+now+'"')+input('Sfârșit','finish','datetime-local')+'<label>Motiv opțional<input name="reason" maxlength="300"></label><button class="primary">Postează</button></form>')+
  box('Învoiri · ultimele 90 de zile și programări',table(['Angajat','Început','Sfârșit','Status','Motiv',''],leaves.map(l=>[esc(l.name),date(l.start),date(l.finish),l.finish<=now?pill('Expirată'):l.start>now?pill('Programată','warn'):pill('Activă','ok'),esc(l.reason||'—'),director||l.uid===me.id?action('cancel',l.id,'Anulează'):''])),filter)
  if(page==='amenzi')return (director?box('Amendă nouă','<form data-form="fine" class="grid"><label>Angajat<select name="uid" required><option value="">Selectează</option>'+staff.map(m=>'<option value="'+m.id+'">'+esc(m.name)+' · '+esc(m.cnp)+'</option>').join('')+'</select></label>'+input('Sumă ($)','amount','number','min="1"')+input('Scadență','due','date','min="'+day+'"')+input('Motiv','reason','text','maxlength="300"')+'<button class="primary">Aplică amendă</button></form>'):'')+
@@ -86,12 +86,15 @@ async function request(path,body){
 }
 async function load(change){
  if(busy)return
+ generation++
  busy=true
  const top=window.scrollY
  let saved=false
  try{
    if(change){await request('change',change);saved=true}
-   data=await request('data')
+   const next=await request('data')
+   if(drafts.size)return
+   data=next
    lastLoad=Date.now();setup();render()
    window.scrollTo(0,top)
    if(change)say('Modificare salvată.')
@@ -100,7 +103,119 @@ async function load(change){
    say(saved?'Salvat. Actualizează lista pentru a vedea schimbarea.':err.message)
  }finally{busy=false}
 }
+const drafts=new Map()
+let generation=0,polling=false
+const editing=()=>document.activeElement?.matches('[data-hour],#filter')
+function repaintHours(rebuild=false){
+ if(page!=='pontaje')return
+ const ranked=[...staff].sort((a,b)=>b.hours-a.hours)
+ const byId=new Map(ranked.map((m,i)=>[m.id,{m,i}]))
+ for(const input of app.querySelectorAll('[data-hour]')){
+   if(!byId.has(input.dataset.hour))continue
+   const {m,i}=byId.get(input.dataset.hour)
+   const cells=input.closest('tr').cells
+   cells[0].textContent=m.hours?i+1:'—'
+   cells[3].textContent=money(m.base)
+   cells[4].textContent=money(m.bonus)
+   cells[5].firstElementChild.textContent=money(m.total)
+ }
+ if(!editing()&&!drafts.size){
+   if(!rebuild){
+     const rows=[...app.querySelectorAll('[data-hour]')].map(input=>({tr:input.closest('tr'),pos:byId.get(input.dataset.hour).i}))
+     rows.sort((a,b)=>a.pos-b.pos).forEach(({tr})=>tr.parentNode.append(tr))
+     return
+   }
+   const scroll=app.querySelector('.scroll')
+   const left=scroll.scrollLeft,top=window.scrollY
+   const filter=document.getElementById('filter').value
+   render()
+   const field=document.getElementById('filter')
+   field.value=filter
+   field.dispatchEvent(new Event('input',{bubbles:true}))
+   app.querySelector('.scroll').scrollLeft=left
+   window.scrollTo(0,top)
+ }
+}
+function queueHour(input,delay){
+ const id=input.dataset.hour
+ generation++
+ const draft=drafts.get(id)||{input,id}
+ drafts.set(id,draft)
+ clearTimeout(draft.timer)
+ draft.version=generation
+ draft.valid=input.validity.valid&&input.value!==''
+ const status=input.nextElementSibling
+ status.textContent=draft.valid?'În așteptare…':'Verifică orele'
+ if(draft.valid)draft.timer=setTimeout(()=>saveHour(draft),delay)
+}
+function saveHour(d){
+ if(d.running)return d.promise
+ if(!d.valid||drafts.get(d.id)!==d)return
+ d.promise=commitHour(d)
+ return d.promise
+}
+async function commitHour(d){
+ const row=data.staff.find(m=>m.id===d.id)
+ const version=d.version,hours=Number(d.input.value),status=d.input.nextElementSibling
+ d.running=true
+ status.textContent='Se salvează…'
+ try{
+   if(hours!==row.hours||d.uncertain){
+     const result=await request('change',{action:'hours',uid:d.id,hours,revision:row.revision})
+     d.uncertain=false
+     row.hours=result?.hours??hours
+     row.revision=result?.revision??(row.revision+1)
+     setup()
+   }
+   if(version===d.version){
+     drafts.delete(d.id)
+     status.textContent='✓ Salvat'
+   }
+   repaintHours()
+ }catch(err){
+   d.uncertain=true
+   status.textContent='Nesalvat'
+   say(err.message+' Enter pentru a reîncerca sau Actualizează pentru a reciti pontajul.')
+ }finally{
+   d.running=false
+   if(version!==d.version&&d.valid)return saveHour(d)
+ }
+}
+app.addEventListener('focusout',e=>{
+ if(!e.target.dataset.hour)return
+ const d=drafts.get(e.target.dataset.hour)
+ if(d&&d.valid&&d.input.nextElementSibling.textContent!=='Nesalvat'){
+   clearTimeout(d.timer);saveHour(d)
+ }
+ setTimeout(()=>{if(!drafts.size&&!editing())repaintHours()},250)
+})
+app.addEventListener('keydown',e=>{
+ if(e.target.dataset.hour&&e.key==='Enter'){
+   e.preventDefault()
+   queueHour(e.target,0)
+ }
+})
+window.addEventListener('beforeunload',e=>{
+ if(drafts.size){e.preventDefault();e.returnValue=''}
+})
+async function refreshHours(){
+ if(page!=='pontaje'||!data||document.hidden||busy||polling||drafts.size||editing())return
+ const stamp=generation
+ polling=true
+ try{
+   const next=await request('data')
+   if(page!=='pontaje'||busy||drafts.size||editing()||generation!==stamp)return
+   if(JSON.stringify(data.staff)!==JSON.stringify(next.staff)||data.director!==next.director){
+     data=next;setup();repaintHours(true)
+   }
+   lastLoad=Date.now()
+ }catch{say('Actualizare amânată. Verifică conexiunea.')}
+ finally{polling=false}
+}
+setInterval(refreshHours,20000)
+document.addEventListener('visibilitychange',refreshHours)
 app.addEventListener('input',e=>{
+ if(e.target.dataset.hour){queueHour(e.target,800);return}
  if(e.target.id!=='filter')return
  const q=e.target.value.toLowerCase().trim()
  for(const tr of app.querySelectorAll('tbody tr'))tr.hidden=!(tr.textContent+' '+(tr.querySelector('input')?.value||'')).toLowerCase().includes(q)
@@ -135,6 +250,14 @@ app.addEventListener('click',async e=>{
    el.setAttribute('aria-pressed',String(dark))
    return
  }
+ if(drafts.size&&(el.id==='logout'||el.id==='reload'||el.dataset.page)){
+   e.preventDefault()
+   await Promise.all([...drafts.values()].map(saveHour))
+   if(drafts.size){
+     if(el.id!=='reload'||!confirm('Renunți la orele nesalvate și reîncarci tabelul?'))return
+     drafts.clear()
+   }
+ }
  if(el.id==='logout'){await fetch('/logout',{method:'POST'});location.replace('/service-login')}
  if(el.id==='reload')load()
  if(el.dataset.action&&confirm(el.textContent+' · confirmi operațiunea?'))load({action:el.dataset.action,id:Number(el.dataset.id)})
@@ -148,6 +271,6 @@ app.addEventListener('click',async e=>{
  }
 })
 let lastLoad=0
-window.onpopstate=()=>{if(data){page=location.pathname.split('service-').pop().replace('.html','');render()}}
+window.onpopstate=()=>{if(drafts.size){history.pushState({},'','/service-pontaje');say('Verifică orele nesalvate.');return}if(data){page=location.pathname.split('service-').pop().replace('.html','');render()}}
 if(page==='login')login()
 else load()
