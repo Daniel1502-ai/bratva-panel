@@ -45,7 +45,19 @@ const notifyPanel=require('./panel-notifications').createNotifications(db)
 
 app.use(express.json());
 app.get("/bratva-login.zip", (req,res)=>res.sendStatus(404));
-app.use(express.static("public"));
+const publicFiles=express.static('public')
+const privatePanel=/^\/(?:dashboard|bratva-panel|sputnik2?-panel|task|calculator|invoiri-panel|admin|amenzi|locatii|hack|punctaj|taskbenedeto)(?:\.html)?\/?$/i
+app.use((req,res,next)=>{
+ if(!['GET','HEAD'].includes(req.method))return next()
+ let pagePath
+ try{pagePath=path.posix.normalize('/'+decodeURIComponent(req.path))}catch{return res.sendStatus(400)}
+ if(privatePanel.test(pagePath)||(/^\/(?:bratva|sputnik2?|invoiri)\.html\/?$/i.test(pagePath))){
+   res.set('Cache-Control','private, no-store')
+   req.panelPage=true
+   return next()
+ }
+ publicFiles(req,res,next)
+});
 app.set("trust proxy",1);
 if((process.env.SESSION_SECRET||'').length<32) throw Error('SESSION_SECRET prea scurt');
 app.use((req,res,next)=>{
@@ -240,6 +252,11 @@ function isLeaderUser(user) {
 
 ensureColumn('users','discordId TEXT')
 require('./discord').install(app,db,process.env,notifyPanel)
+app.use((req,res,next)=>{
+ if(!req.panelPage)return next()
+ if(!req.session.discordId||!req.session.user||req.session.user.org==='service')return res.redirect('/login')
+ publicFiles(req,res,next)
+})
 app.post(['/login','/register'],(req,res)=>res.status(410).send('Folosește autentificarea Discord.'))
 app.use((req,res,next)=>{
  if(req.session.user?.org==='service'||/^\/admin\/users(?:\/|$)/i.test(req.path))return res.sendStatus(403)

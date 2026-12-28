@@ -88,6 +88,10 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
    const hit=cache.get(id)
    if(!fresh && hit?.until>Date.now()) return hit.value
    const member=await discord('/guilds/'+guild+'/members/'+id,{headers:{Authorization:'Bot '+bot}})
+   if(member&&await atelier.isMechanic(member.roles)){
+     cache.delete(id)
+     return null
+   }
    const rights=member&&!member.pending&&access(member.roles,map)
    if(!rights){cache.delete(id);return null}
    const value={...rights,avatar:avatarUrl(member),discordId:id,displayName:member.nick||member.user.global_name||member.user.username}
@@ -124,7 +128,7 @@ function install(app,db,env=process.env,notifyPanel=()=>{}){
  app.use(wrap(async(req,res,next)=>{
    const id=req.session.discordId
    if(!id) return next()
-   const p=await profile(id,req.path==='/auth/cnp'||(req.session.user?.siteManager && !['GET','HEAD'].includes(req.method)))
+   const p=await profile(id,req.panelPage||!['GET','HEAD'].includes(req.method))
    if(!p) return req.session.destroy(()=>res.status(403).send('Acces retras'))
    const row=lookup.get(id)
    if(!row){

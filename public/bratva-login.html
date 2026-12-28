@@ -30,7 +30,7 @@ if(q.has('cnp')){
  document.querySelector('#step').textContent='Prima conectare'
  document.querySelector('#foot').textContent='Verifică numărul înainte de confirmare. Pentru corecturi, contactează conducerea.'
 }
-if(q.has('error')) msg.textContent=q.get('error')==='role'?'Nu ai un rol eligibil pe server.':'Conectarea a expirat sau a fost anulată.'
+if(q.has('error')) msg.textContent=q.get('error')==='role'?'Acces refuzat. Verifică rolurile Discord. Gradele Ucenic, Mecanic și Mecanic Profesionist permit doar accesul la Service.':'Conectarea a expirat sau a fost anulată.'
 if(local) document.querySelector('.btn').href='?cnp=1'
 const cnp=document.querySelector('#cnp'),legacy=document.querySelector('#legacy'),oldUser=document.querySelector('#oldUser'),oldPass=document.querySelector('#oldPass'),submit=form.querySelector('button')
 cnp.oninput=()=>{legacy.hidden=true;oldUser.value=oldPass.value='';msg.textContent='';submit.textContent='Finalizează înregistrarea'}

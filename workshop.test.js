@@ -1,4 +1,4 @@
-const {employee,roleMap,dateOK}=require('./workshop')
+const {mechanic,employee,roleMap,dateOK}=require('./workshop')
 const eq=(a,b)=>{if(a!==b)throw Error('Service: '+a+' diferit de '+b)}
 const roles=['🔧 Ucenic','Mecanic','Mecanic Profesionist','Director Service','Manager Site','Pakhan'].map((name,id)=>({name,id:String(id+1)}))
 const ids=roleMap(roles)
@@ -12,3 +12,10 @@ eq(employee({pending:true,roles:['4']},ids),null)
 eq(dateOK('2026-02-29T10:00'),false)
 eq(dateOK('2028-02-29T10:00'),true)
 eq(dateOK('2026-12-25T24:00'),false)
+
+for(const grade of ['1','2','3']){
+ eq(mechanic([grade,'5','6'],ids),true)
+ eq(mechanic([grade,'4'],ids),true)
+}
+eq(mechanic(['4','6'],ids),false)
+eq(mechanic(['5','6'],ids),false)

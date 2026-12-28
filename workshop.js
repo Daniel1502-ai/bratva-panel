@@ -9,6 +9,9 @@ function roleMap(roles){
  }
  return ids
 }
+function mechanic(roleIds,ids){
+ return ranks.slice(1).some(rank=>ids.has(rank)&&roleIds.includes(ids.get(rank)))
+}
 function employee(m,ids){
  if(!m||m.pending||m.user.bot)return null
  const rank=ranks.find(r=>ids.has(r)&&m.roles.includes(ids.get(r)))
@@ -160,6 +163,6 @@ function install(app,db,{guild,bot,discord}){
    res.sendStatus(204)
  })
  api.use((err,req,res,next)=>{console.warn('Service',err.code||err.name);res.status(503).send('Service indisponibil temporar. Reîncearcă.')})
- return {login}
+ return {login,isMechanic:async roleIds=>mechanic(roleIds,await roles())}
 }
-module.exports={install,employee,roleMap,dateOK}
+module.exports={install,mechanic,employee,roleMap,dateOK}
