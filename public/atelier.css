@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{color-scheme:light;--ink:#12263a;--muted:#526980;--line:#dae3ea;--blue:#065ad4;--teal:#007b73}
+:root{color-scheme:light;--ink:#12263a;--muted:#526980;--line:#dae3ea;--blue:#065ad4;--accent:#b91c32}
 body{margin:0;background:#f1f5f8;color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 a{color:inherit;text-decoration:none}
 button,input,select,.button{font:inherit;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);min-width:0}
@@ -9,7 +9,7 @@ button:disabled{opacity:.55;cursor:wait}
 .primary,.primary:hover{color:white;background:var(--blue);border-color:var(--blue)}
 .primary:hover{background:#084cab}
 .danger{color:#ad3440}
-:focus-visible{outline:3px solid #23bfb7;outline-offset:2px}
+:focus-visible{outline:3px solid #e53b50;outline-offset:2px}
 h1,h2,h3,p{margin:0}
 h1{font-size:clamp(28px,3vw,42px);letter-spacing:-.05em;line-height:1.15}
 h2{font-size:20px;letter-spacing:-.03em}
@@ -17,13 +17,13 @@ p,small,label{color:var(--muted)}
 small{display:block;font-size:13px}
 .brand,.person,.row,header,nav a{display:flex;align-items:center;gap:12px}
 .brand{font-size:21px;font-weight:850;letter-spacing:.06em;color:white}
-.brand svg{color:#4ce1c4;width:44px;height:44px}
+.brand svg{color:#ff5a66;width:44px;height:44px}
 .brand small{color:#91a9bf;font-size:10px;letter-spacing:.23em}
 aside{background:#0b2136;color:#edf6ff;width:242px;position:fixed;inset:0 auto 0 0;padding:32px 18px;display:flex;flex-direction:column;gap:32px;overflow:auto}
 nav{display:grid;gap:6px}
 nav a,.profile{padding:13px 15px;border-radius:12px;color:#c0d0e1;font-weight:600}
 nav a:hover,.profile:hover{background:#132f48}
-nav .selected,nav .selected:hover{background:#194056;color:#69f1d3}
+nav .selected,nav .selected:hover{background:#462331;color:#ff9298}
 nav svg{width:20px;height:20px}
 nav em{margin-left:auto;background:#ffe0cc;color:#90431d;border-radius:9px;padding:0 6px;font-style:normal}
 footer{margin-top:auto;border-top:1px solid #284158;padding-top:16px}
@@ -32,16 +32,16 @@ footer button{background:transparent;color:#c1d1df;border:none;font-size:13px}
 .content{margin-left:242px;padding:36px clamp(18px,4vw,70px);max-width:1750px}
 header,.row{justify-content:space-between;flex-wrap:wrap}
 header{margin-bottom:26px}
-.eyebrow{display:block;font-size:11px;letter-spacing:.16em;font-weight:800;color:var(--teal);text-transform:uppercase;margin-bottom:8px}
+.eyebrow{display:block;font-size:11px;letter-spacing:.16em;font-weight:800;color:var(--accent);text-transform:uppercase;margin-bottom:8px}
 .box,.metric,.welcome{border-radius:18px;border:1px solid var(--line);background:white;padding:22px;box-shadow:0 4px 14px #18355304}
 .box,.welcome,.metrics{margin-bottom:20px}
-.welcome{background:linear-gradient(112deg,#0d2944,#114e67);color:white;position:relative;overflow:hidden;padding:32px}
-.welcome .eyebrow{color:#60edd1}
-.welcome p{color:#cee6ee;margin:8px 0 22px}
+.welcome{background:linear-gradient(112deg,#0d2944,#592237);color:white;position:relative;overflow:hidden;padding:32px}
+.welcome .eyebrow{color:#ffa2a9}
+.welcome p{color:#ffe3e6;margin:8px 0 22px}
 .welcome h2{font-size:clamp(24px,3vw,36px);line-height:1.18}
-.welcome .button{color:#072c39;background:#5ce6c8;border:none}
+.welcome .button{color:#240a10;background:#ff7881;border:none}
 .welcome>div{position:relative;max-width:65%}
-.blueprint{position:absolute;width:43%;right:-3%;top:50%;transform:translateY(-50%);color:#89f9eb;opacity:.65}
+.blueprint{position:absolute;width:43%;right:-3%;top:50%;transform:translateY(-50%);color:#ffa3ac;opacity:.65}
 .metrics{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(168px,1fr))}
 .metric{display:grid;gap:5px}
 .metric strong{font-size:clamp(21px,2vw,30px);letter-spacing:-.04em}
@@ -67,9 +67,9 @@ tr:hover td{background:#f8fbff}
 .ok{background:#d9f6ec;color:#006451}.warn{background:#fff0d6;color:#834600}
 .inline{display:flex;gap:6px;align-items:center}
 .inline input{width:120px;padding:7px}
-progress{display:block;accent-color:var(--teal);width:100%;height:10px}
+progress{display:block;accent-color:var(--accent);width:100%;height:10px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:14px 22px;color:white;background:#102d48;border-radius:12px;box-shadow:0 8px 30px #001c3440;z-index:3;max-width:92vw}
-.auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 75% 20%,#165269,transparent 58%),#081e32}
+.auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 75% 20%,#552238,transparent 58%),#081e32}
 .auth section{width:min(440px,100%);display:grid;gap:22px}
 .auth .box{padding:32px;display:grid;gap:18px}
 .auth form{display:grid;gap:16px}
@@ -88,9 +88,9 @@ footer .person{padding:0}footer .person>div{display:none}
 }
 
 .auth #theme{background:#102e47;color:#e3f7ff;border-color:#44647e}
-.auth #theme:hover{border-color:#5ce6c8}
+.auth #theme:hover{border-color:#ff7881}
 #theme{font-size:14px;min-height:44px}
-:root[data-theme=dark]{color-scheme:dark;--ink:#eef5fc;--muted:#a9bfd2;--line:#304357;--blue:#85bdff;--teal:#66e4ce;background:#0c1622}
+:root[data-theme=dark]{color-scheme:dark;--ink:#eef5fc;--muted:#a9bfd2;--line:#304357;--blue:#85bdff;--accent:#ff9099;background:#0c1622}
 [data-theme=dark] body{background:#0c1622}
 [data-theme=dark] aside{background:#091320;border-right:1px solid #203348}
 [data-theme=dark] :is(.box,.metric){background:#142334}
@@ -100,7 +100,7 @@ footer .person{padding:0}footer .person>div{display:none}
 [data-theme=dark] .primary{background:#155bc7;border-color:#3578dc;color:white}
 [data-theme=dark] .primary:hover{background:#1767db}
 [data-theme=dark] footer button{background:transparent}
-[data-theme=dark] .welcome .button{background:#5ce6c8;color:#072c39}
+[data-theme=dark] .welcome .button{background:#ff7881;color:#240a10}
 [data-theme=dark] th{background:#1d3043}
 [data-theme=dark] td{border-color:#293d50}
 [data-theme=dark] tr:hover td{background:#1b3044}
