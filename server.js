@@ -867,6 +867,7 @@ app.get('/task',               (req, res) => res.sendFile('task.html',          
 app.get('/calculator',         (req, res) => res.sendFile('calculator.html',       { root: 'public' }));
 app.get('/invoiri-panel',      (req, res) => res.sendFile('invoiri.html',          { root: 'public' }));
 app.get('/admin',              (req, res) => res.sendFile('admin.html',            { root: 'public' }));
+app.get('/service-demisii', (req,res)=>res.sendFile('service-dashboard.html',{root:'public'}));
 app.get('/service-profil', (req,res)=>res.sendFile('service-dashboard.html',{root:'public'}));
 app.get('/service-panel',      (req, res) => res.sendFile('service-dashboard.html',{ root: 'public' }));
 app.get('/service-evidenta',   (req, res) => res.sendFile('service-evidenta.html', { root: 'public' }));

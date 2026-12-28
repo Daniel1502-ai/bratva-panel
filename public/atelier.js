@@ -15,6 +15,7 @@ const pages={
  pontaje:['Pontaje','M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M12 6v6l4 2'],
  invoiri:['Învoiri','M3 5h18v16H3ZM7 3v5m10-5v5M3 11h18'],
  amenzi:['Amenzi','M12 3 2 21h20ZM12 10v4m0 3v.5'],
+ demisii:['Demisii','M5 3h10l4 4v14H5ZM14 3v6h5M9 13h6m-6 4h4'],
  admin:['Administrare','M12 2 3 6v6q0 6 9 10 9-4 9-10V6ZM8 12l3 3 5-6'],
  profil:['Profilul meu','']
 }
@@ -24,7 +25,7 @@ let data,me,staff,active,openFines,busy=false,timer
 function say(msg){clearTimeout(timer);toast.textContent=msg;toast.hidden=false;timer=setTimeout(()=>toast.hidden=true,5000)}
 function login(){
  const q=new URLSearchParams(location.search)
- const error={role:'Ai nevoie de un grad Service pe serverul Discord.',state:'Autorizarea a expirat. Reîncearcă.',discord:'Nu am putut verifica rolurile Discord. Reîncearcă.'}[q.get('error')]
+ const error={resigned:'Demisia a fost aprobată. Accesul la Service s-a încheiat.',role:'Ai nevoie de un grad Service pe serverul Discord.',state:'Autorizarea a expirat. Reîncearcă.',discord:'Nu am putut verifica rolurile Discord. Reîncearcă.'}[q.get('error')]
  app.className='auth'
  app.innerHTML='<section><div class="row">'+brand+themeButton()+'</div><div class="box"><span class="eyebrow">Acces personal</span>'+
  (q.has('cnp')?'<h1>Profil Service</h1><p>Introdu CNP-ul personajului FiveM. Vei face acest pas o singură dată.</p><form data-form="cnp"><label>CNP FiveM<input name="cnp" inputmode="numeric" pattern="[1-9][0-9]{0,11}" maxlength="12" required autofocus></label><button class="primary">Finalizează profilul</button></form><a href="/auth/service">Schimbă contul Discord</a>':'<h1>Intră în atelier</h1><p>Conectează-te cu Discord pentru a vedea echipa, orele lucrate și învoirile.</p>'+(error?'<p role="alert">'+error+'</p>':'')+'<a class="button primary" href="/auth/service">Continuă cu Discord →</a>')+
@@ -38,7 +39,7 @@ const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.map(h=>
 const metric=(k,title,val,sub)=>link(k,'<span>'+title+'</span><strong>'+esc(val)+'</strong><small>'+esc(sub)+'</small>','metric')
 const box=(title,body,extra='')=>'<section class="box"><div class="row"><h2>'+title+'</h2>'+extra+'</div>'+body+'</section>'
 const filter='<input id="filter" type="search" aria-label="Caută în tabel" placeholder="Caută în tabel…">'
-const action=(a,id,label)=>'<button data-action="'+a+'" data-id="'+id+'" class="'+(a==='paid'?'':'danger')+'">'+label+'</button>'
+const action=(a,id,label)=>'<button data-action="'+a+'" data-id="'+id+'" class="'+(a==='paid'||a==='approve'?'':'danger')+'">'+label+'</button>'
 const input=(label,name,type,attrs='')=>'<label>'+label+'<input type="'+type+'" name="'+name+'" '+attrs+' required></label>'
 const edit=(m,k)=>k==='hours'?'<div class="inline"><input aria-label="Ore '+esc(m.name)+'" data-hour="'+m.id+'" type="number" step="0.01" min="0" max="10000" required value="'+m.hours+'"><small role="status"></small></div>':'<form class="inline" data-form="'+k+'" data-uid="'+m.id+'"><input aria-label="'+(k==='phone'?'Telefon':'Ore')+'" name="'+k+'" '+(k==='phone'?'type="tel" inputmode="numeric" pattern="[0-9]{0,15}"':'required type="number" step="0.01" min="0" max="10000"')+' value="'+esc(m[k])+'"><button>Salvează</button></form>'
 function setup(){
@@ -52,7 +53,21 @@ function setup(){
  })
  me=staff.find(m=>m.id===data.id)
 }
+function resignations(){
+ const rows=data.resignations||[]
+ const state={pending:'În așteptare',withdrawn:'Retrasă',approved:'Aprobată',rejected:'Respinsă'}
+ const results={requested:'Kick neconfirmat · verifică Discord',unknown:'Rezultat incert · verifică Discord',failed:'Kick eșuat · verifică Discord',permission:'Kick refuzat · verifică permisiunea și ierarhia botului',missing:'Membru sau server negăsit',done:'Kick efectuat'}
+ const pending=rows.some(r=>r.state==='pending')
+ const form=data.director?box('Decizii director','<p>Aprobarea închide accesul la Service și scoate angajatul din echipă. Opțiunea de kick îl elimină de pe întregul server Discord, inclusiv din celelalte facțiuni. Istoricul se păstrează.</p>'):
+ pending?box('Cerere trimisă','<p>Poți retrage cererea până la decizia directorului.</p>'):
+ box('Cerere de demisie','<p>După aprobare pierzi accesul la Service. Directorul poate decide și eliminarea ta de pe întregul server Discord, inclusiv din celelalte facțiuni.</p><form class="grid" data-form="resign"><label>Motivul demisiei<input name="reason" maxlength="500" required placeholder="Scrie motivul…"></label><button class="primary">Trimite cererea</button></form>')
+ return form+box(data.director?'Cereri de demisie':'Cererile mele',table(['Angajat','Depusă','Motiv','Status','Decizie','Acțiuni'],rows.map(r=>{
+   const buttons=r.state!=='pending'?'—':data.director?'<div class="inline">'+action('approve',r.id,'Aprobă')+action('kick',r.id,'Aprobă și dă kick')+action('reject',r.id,'Respinge')+'</div>':action('withdraw',r.id,'Retrage')
+   return [esc(r.name)+'<small>'+esc(r.grade)+'</small>',date(r.created),esc(r.reason),pill(state[r.state],r.state==='pending'?'warn':r.state==='approved'?'ok':'')+(results[r.kick]?'<small>'+results[r.kick]+'</small>':''),r.reviewed?esc(r.reviewer)+'<small>'+date(r.reviewed)+'</small>':'—',buttons]
+ })),filter)
+}
 function content(){
+ if(page==='demisii')return resignations()
  const {director,leaves,fines,now}=data
  const day=now.slice(0,10)
  const ranked=[...staff].sort((a,b)=>b.hours-a.hours)
@@ -73,10 +88,15 @@ function render(){
  app.className=""
  if(!pages[page]||page==='admin'&&!data.director)page='panel'
  document.title=pages[page][0]+' · Service'
- app.innerHTML='<aside>'+brand+'<nav>'+Object.entries(pages).filter(([k])=>k!=='profil'&&(k!=='admin'||data.director)).map(([k,[title,d]])=>link(k,svg(d)+title+(k==='amenzi'&&openFines.length?'<em>'+openFines.length+'</em>':''),page===k?'selected':'')).join('')+'</nav><footer>'+link('profil',person(me),'profile')+'<button id="logout">Deconectare</button></footer></aside><div class="content"><header><div><span class="eyebrow">Service auto · '+date(data.now)+'</span><h1>'+pages[page][0]+'</h1></div><div class="row">'+themeButton()+'<button id="reload">↻ Actualizează</button></div></header>'+content()+'</div>'
+ app.innerHTML='<aside>'+brand+'<nav>'+Object.entries(pages).filter(([k])=>k!=='profil'&&(k!=='admin'||data.director)).map(([k,[title,d]])=>link(k,svg(d)+title+(k==='demisii'&&data.director&&data.resignations?.some(r=>r.state==='pending')?'<em>'+data.resignations.filter(r=>r.state==='pending').length+'</em>':k==='amenzi'&&openFines.length?'<em>'+openFines.length+'</em>':''),page===k?'selected':'')).join('')+'</nav><footer>'+link('profil',person(me),'profile')+'<button id="logout">Deconectare</button></footer></aside><div class="content"><header><div><span class="eyebrow">Service auto · '+date(data.now)+'</span><h1>'+pages[page][0]+'</h1></div><div class="row">'+themeButton()+'<button id="reload">↻ Actualizează</button></div></header>'+content()+'</div>'
 }
 async function request(path,body){
  const res=await fetch('/atelier/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
+ if(res.status===410){
+   app.replaceChildren()
+   location.replace('/service-login?error=resigned')
+   throw Error('Acces Service încheiat.')
+ }
  if(res.status===401||res.status===428||res.status===403&&path==='data'){
    location.replace('/service-login'+(res.status===428?'?cnp=1':res.status===403?'?error=role':''))
    throw Error('Verifică autentificarea.')
@@ -91,13 +111,16 @@ async function load(change){
  const top=window.scrollY
  let saved=false
  try{
-   if(change){await request('change',change);saved=true}
+   if(change){await request(change.resignation?'resign':'change',change);saved=true}
    const next=await request('data')
    if(drafts.size)return
    data=next
    lastLoad=Date.now();setup();render()
    window.scrollTo(0,top)
-   if(change)say('Modificare salvată.')
+   if(change){
+     const result=change.action==='kick'?data.resignations.find(r=>r.id===change.id)?.kick:null
+     say(result?(result==='done'?'Demisie aprobată. Kick efectuat.':'Accesul Service a fost retras. Verifică rezultatul Discord în tabel.'):'Modificare salvată.')
+   }
  }catch(err){
    if(!data)app.innerHTML='<div class="auth"><section><div class="box"><h2>Atelier indisponibil</h2><p>Verifică sesiunea și conexiunea Discord.</p><button id="reload">Reîncearcă</button><a href="/auth/service">Conectare Discord</a></div></section></div>'
    say(saved?'Salvat. Actualizează lista pentru a vedea schimbarea.':err.message)
@@ -228,6 +251,10 @@ app.addEventListener('submit',async e=>{
  button.disabled=true
  try{
    if(action==='cnp'){await request('cnp',values);location.replace('/service-panel');return}
+   if(action==='resign'){
+     if(confirm('Trimiți cererea de demisie către Director Service?'))await load({resignation:true,action:'submit',reason:values.reason})
+     return
+   }
    if(form.dataset.uid){values.uid=form.dataset.uid;values.revision=staff.find(m=>m.id===values.uid).revision}
    if(action==='hours')values.hours=Number(values.hours)
    if(action==='fine'){
@@ -260,6 +287,15 @@ app.addEventListener('click',async e=>{
  }
  if(el.id==='logout'){await fetch('/logout',{method:'POST'});location.replace('/service-login')}
  if(el.id==='reload')load()
+ if(['withdraw','reject','approve','kick'].includes(el.dataset.action)){
+   const id=Number(el.dataset.id),action=el.dataset.action
+   const r=data.resignations.find(item=>item.id===id)
+   if(!r||busy)return
+   if(!confirm(el.textContent+' · '+r.name+' ('+r.uid+')?'))return
+   if(action==='kick'&&!confirm('ATENȚIE! '+r.name+' ('+r.uid+') va fi eliminat de pe ÎNTREGUL server Discord, inclusiv din Bratva sau Sputnik dacă are aceste roluri. Confirmi kick-ul?'))return
+   await load({resignation:true,action,id,confirmUid:action==='kick'?r.uid:undefined})
+   return
+ }
  if(el.dataset.action&&confirm(el.textContent+' · confirmi operațiunea?'))load({action:el.dataset.action,id:Number(el.dataset.id)})
  if(el.dataset.page&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){
    e.preventDefault()
@@ -267,10 +303,13 @@ app.addEventListener('click',async e=>{
    page=el.dataset.page
    history.pushState({page},'',el.href)
    render();window.scrollTo(0,0)
-   if(Date.now()-lastLoad>45000)load()
+   if(page==='demisii'||Date.now()-lastLoad>45000)load()
  }
 })
 let lastLoad=0
 window.onpopstate=()=>{if(drafts.size){history.pushState({},'','/service-pontaje');say('Verifică orele nesalvate.');return}if(data){page=location.pathname.split('service-').pop().replace('.html','');render()}}
 if(page==='login')login()
 else load()
+setInterval(()=>{
+ if(!document.hidden&&data&&!data.director&&page!=='login')request('session').catch(()=>{})
+},30000)

@@ -65,6 +65,7 @@ function install(app,db,{guild,bot,discord}){
  const contacts=create({db,guild,bot,discord,roster})
  const lookup=id=>sql('SELECT * FROM workshop_people WHERE uid=?').get(id)
  async function login(req,res,id){
+   if(resign.blocked(id))return res.redirect('/service-login?error=resigned')
    const me=await fresh(id)
    if(!me)return res.redirect('/service-login?error=role')
    await new Promise((ok,fail)=>req.session.regenerate(err=>err?fail(err):ok()))
@@ -74,17 +75,24 @@ function install(app,db,{guild,bot,discord}){
  }
  const api=require('express').Router()
  app.use('/atelier',api)
+ api.get('/session',(req,res)=>{
+   res.set('Cache-Control','no-store')
+   const id=req.session.workshopId
+   res.sendStatus(!id?401:resign.blocked(id)?410:204)
+ })
  api.use(async(req,res,next)=>{
    res.set('Cache-Control','private, no-store')
    const id=req.session.workshopId
    if(!id)return res.sendStatus(401)
    const me=req.method==='GET'?(await roster()).get(id):await fresh(id)
+   if(resign.blocked(id))return res.status(410).send('Demisie aprobată.')
    if(!me)return res.sendStatus(403)
    req.me=me
    req.director=me.rank===ranks[0]
    if(!lookup(id)?.cnp&&req.path!=='/cnp')return res.status(428).send('Completează CNP-ul FiveM.')
    next()
  })
+ const resign=require('./workshop-resign').install(api,db,{guild,bot,get,roleMap,employee,today})
  api.post('/cnp',(req,res)=>{
    const cnp=req.body?.cnp
    if(typeof cnp!=='string'||!/^[1-9]\d{0,11}$/.test(cnp))return res.status(400).send('Introdu CNP-ul personajului FiveM, doar cifre.')
@@ -96,15 +104,18 @@ function install(app,db,{guild,bot,discord}){
  api.get('/data',async(req,res)=>{
    const records=new Map(sql('SELECT * FROM workshop_people').all().map(r=>[r.uid,r]))
    const details=new Map(sql('SELECT * FROM workshop_contacts').all().map(r=>[r.uid,r]))
-   const staff=Array.from((await roster()).values(),m=>{
+   const people=await roster()
+   const former=resign.excluded()
+   if(former.has(req.me.id))return res.sendStatus(410)
+   const staff=Array.from(people.values()).filter(m=>!former.has(m.id)).map(m=>{
      const r=records.get(m.id)
      return {...m,name:displayName(m,details.get(m.id)),cnp:r?.cnp||'',phone:r?.phone||details.get(m.id)?.phone||'',hours:r?.hours||0,revision:r?.revision||0}
    }).sort((a,b)=>ranks.indexOf(a.rank)-ranks.indexOf(b.rank)||a.name.localeCompare(b.name,'ro'))
    const now=today()
-   const leaves=sql('SELECT * FROM workshop_leave WHERE finish>=? ORDER BY start DESC').all(new Date(Date.now()-90*86400000).toISOString().slice(0,10))
+   const leaves=sql('SELECT * FROM workshop_leave WHERE finish>=? ORDER BY start DESC').all(new Date(Date.now()-90*86400000).toISOString().slice(0,10)).filter(r=>!former.has(r.uid)||r.finish<=now)
    const fines=req.director?sql('SELECT * FROM workshop_fines ORDER BY id DESC').all():sql('SELECT * FROM workshop_fines WHERE uid=? ORDER BY id DESC').all(req.me.id)
    const log=req.director?sql('SELECT * FROM workshop_log ORDER BY id DESC LIMIT 50').all():[]
-   res.json({contactNote:req.director?contacts.note():undefined,staff,now,leaves,fines,log,id:req.me.id,director:req.director,ranks,missing:ranks.filter(r=>!cachedRoles.has(r))})
+   res.json({resignations:resign.list(req),contactNote:req.director?contacts.note():undefined,staff,now,leaves,fines,log,id:req.me.id,director:req.director,ranks,missing:ranks.filter(r=>!cachedRoles.has(r))})
  })
  api.post('/change',async(req,res)=>{
    const {action,uid,id,start,finish,due,amount,phone,hours,revision}=req.body||{}
@@ -132,7 +143,7 @@ function install(app,db,{guild,bot,discord}){
    }else{
      if(!['fine','phone','hours'].includes(action)||typeof uid!=='string'||!/^\d{17,20}$/.test(uid))return invalid()
      const target=own?me:await fresh(uid)
-     if(!target)return stale()
+     if(!target||resign.blocked(uid)||resign.blocked(me.id))return stale()
      if(action==='fine'){
        if(!reason||!Number.isSafeInteger(amount)||amount<=0||amount>1e12||!dateOK(due+'T00:00')||due<today().slice(0,10))return invalid()
        sql('INSERT INTO workshop_fines(uid,name,amount,due,reason,author) VALUES(?,?,?,?,?,?)').run(uid,target.name,amount,due,reason,me.name)
